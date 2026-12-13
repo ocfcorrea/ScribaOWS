@@ -5,7 +5,7 @@ Aplicativo desktop local-first para transformar gravações de aulas e reuniões
 ## Princípios do projeto
 
 - Vídeos e áudios permanecem no computador do usuário; não há upload para um servidor web.
-- O usuário escolhe arquivos e pasta de saída pelo seletor do sistema.
+- O usuário escolhe arquivos e pasta de saída pelo seletor nativo do sistema.
 - Transcrição básica usa reconhecimento de fala local e não precisa de chave de API.
 - Recursos de linguagem avançados podem usar um modelo local ou, se a pessoa optar, um provedor de IA configurado por ela.
 - GPU NVIDIA é opcional; processamento em CPU deve continuar disponível.
@@ -20,9 +20,22 @@ Aplicativo desktop local-first para transformar gravações de aulas e reuniões
 4. **Capturas da apresentação:** extração local de quadros relevantes; descrever o conteúdo visual com IA será opcional.
 5. **Completo:** relatório, transcrição com timestamps, capturas intercaladas e `.docx` com sumário automático do Word.
 
-## Estado atual
+## Desenvolvimento local
 
-Fase 1: estrutura inicial, documentação do produto e regras de segurança. A implementação técnica ainda não começou.
+Requer Node.js. Instale as dependências e abra o protótipo:
+
+```powershell
+npm install
+npm start
+```
+
+O protótipo atual abre a interface local e permite selecionar arquivos e uma pasta de saída. Ainda não executa transcrição nem grava resultados. Essas ações só serão habilitadas após a integração e validação dos motores locais.
+
+## Estado do projeto
+
+- Fase 1: documentação, estrutura Obsidian, regras de segurança e Git local.
+- Fase 2: protótipo Electron da interface e seleção local de caminhos.
+- Próxima fase: desenhar e integrar o motor local de reconhecimento de fala, incluindo fallback CPU e opção NVIDIA.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 
@@ -31,10 +44,6 @@ Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para naveg
 Leia [AGENTS.md](AGENTS.md) antes de alterar o repositório. Ele contém regras obrigatórias para agentes de IA, incluindo a proibição de fazer `git push`.
 
 Não coloque gravações, transcrições reais, chaves, tokens ou dados pessoais no Git. Consulte [`.gitignore`](.gitignore).
-
-## Desenvolvimento
-
-O fluxo, as dependências e os comandos serão documentados conforme forem implementados. Não há comandos de instalação ou execução definidos nesta fase.
 
 ## Licença
 

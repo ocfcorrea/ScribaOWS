@@ -2,7 +2,16 @@
 
 ## Direção proposta
 
-Aplicativo desktop local-first, com interface simples e orquestração Node.js. A UI seleciona arquivos e opções; um processo local controlado pelo aplicativo executa o pipeline e grava os resultados na pasta escolhida.
+Aplicativo desktop Electron local-first, com orquestração Node.js. A interface do Electron seleciona arquivos e opções por API nativa; um processo local controlado pelo aplicativo executa o pipeline e grava os resultados na pasta escolhida. A UI não recebe bytes da mídia nem caminhos absolutos: o processo principal mantém caminhos atrás de identificadores temporários.
+
+## Protótipo atual
+
+- Janela Electron com protocolo local `app://ui` e lista permitida de três recursos estáticos.
+- Renderer sem acesso direto ao Node; `contextIsolation`, sandbox e Node integration desligada.
+- Preload expõe apenas operações IPC específicas.
+- Processo principal abre seletores nativos, valida a origem IPC e mantém caminhos de mídia/saída em memória.
+- Renderer não possui conexão de rede; a CSP bloqueia conexões e conteúdo remoto.
+- Mecanismo de transcrição ainda não está integrado; o botão de processamento permanece desabilitado.
 
 ## Pipeline conceitual
 
@@ -16,7 +25,6 @@ Aplicativo desktop local-first, com interface simples e orquestração Node.js. 
 
 ## Componentes a avaliar
 
-- Interface/desktop: Electron ou outra solução que permita diálogo de arquivo nativo e isolamento entre UI e Node.
 - Áudio/vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
 - ASR local e GPU: Whisper/faster-whisper ou whisper.cpp; verificar compatibilidade CUDA no Windows e licença dos modelos.
 - LLM: integração opcional com servidor local compatível (por exemplo, Ollama) e provedores por API em adaptadores separados.
@@ -26,10 +34,10 @@ Aplicativo desktop local-first, com interface simples e orquestração Node.js. 
 
 - Renderer sem Node.js direto; IPC estritamente validado.
 - Sem upload de mídia. Sem chamadas de rede automáticas, exceto downloads de modelos e chamadas explicitamente habilitadas pelo usuário.
-- Servidor, se usado para a UI, vinculado apenas a loopback.
+- Conteúdo da interface servido por protocolo local com allowlist; nenhum servidor HTTP de rede é aberto.
 - Segredos fora do repositório e preferencialmente no cofre de credenciais do sistema.
 - Fila com uso limitado de VRAM; descarregar modelos entre fases se necessário.
 
 ## Observação
 
-Esta nota descreve uma direção inicial, não uma arquitetura implementada. Dependências e decisões finais ficam pendentes de protótipos e verificação de licenças.
+A UI atual é um protótipo; não transcreve mídia. Dependências e decisões finais do pipeline ficam pendentes de protótipos e verificação de licenças.

@@ -1,4 +1,4 @@
-﻿# Dados e artefatos locais
+# Dados e artefatos locais
 
 # Segredos
 .env
@@ -64,3 +64,9 @@ Desktop.ini
 docs/.obsidian/workspace.json
 docs/.obsidian/workspace-mobile.json
 docs/.obsidian/cache/
+
+# Pacotes de distribuição
+dist/
+release/
+coverage/
+*.asar
