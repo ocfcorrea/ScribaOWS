@@ -6,10 +6,13 @@ const fileCount = document.querySelector('#file-count');
 const outputName = document.querySelector('#output-name');
 const startButton = document.querySelector('#start-process');
 const progressPanel = document.querySelector('#progress-panel');
+const installLlmButton = document.querySelector('#install-llm');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
 let outputSelected = false;
 let isRunning = false;
 let capabilities = { transcriptionReady: false, cudaAvailable: false };
+let llmInstalling = false;
+let llmReady = false;
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -180,6 +183,58 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'error') message.textContent = event.message;
 });
 
+function showLanguageModelState(state) {
+  const status = document.querySelector('#llm-status');
+  llmReady = Boolean(state?.ready);
+  if (state?.ready) {
+    status.textContent = 'Gemma 4 e runtime local verificado estão instalados. Nenhuma chave de API é necessária.';
+    installLlmButton.textContent = 'Modelo preparado';
+    installLlmButton.disabled = true;
+  } else if (state?.modelInstalled) {
+    status.textContent = 'Modelo encontrado; runtime local ainda precisa ser preparado.';
+  } else if (state?.runtimeInstalled) {
+    status.textContent = 'Runtime local encontrado; o modelo Gemma ainda precisa ser baixado.';
+  }
+}
+
+window.localApp.onLanguageModelProgress((event) => {
+  progressPanel.hidden = false;
+  const message = document.querySelector('#progress-message');
+  const bar = document.querySelector('#progress-bar');
+  if (event.type === 'status') message.textContent = event.message;
+  if (event.type === 'download') {
+    message.textContent = `Baixando ${event.label}: ${event.percent}%`;
+    bar.value = event.percent;
+  }
+  if (event.type === 'complete') {
+    message.textContent = event.message;
+    bar.value = 100;
+  }
+  if (event.type === 'error') message.textContent = event.message;
+});
+
+installLlmButton.addEventListener('click', async () => {
+  if (llmInstalling) return;
+  llmInstalling = true;
+  installLlmButton.disabled = true;
+  installLlmButton.textContent = 'Preparando…';
+  document.querySelector('#llm-status').textContent = 'Aguardando confirmação e preparando download local.';
+  try {
+    const state = await window.localApp.installLocalLanguageModel();
+    if (state?.canceled) {
+      document.querySelector('#llm-status').textContent = 'Download cancelado; nada foi baixado.';
+      return;
+    }
+    showLanguageModelState(state);
+  } catch (error) {
+    document.querySelector('#llm-status').textContent = error.message || 'Não foi possível preparar o modelo local.';
+    installLlmButton.textContent = 'Tentar novamente';
+  } finally {
+    llmInstalling = false;
+    installLlmButton.disabled = llmReady;
+  }
+});
+
 startButton.addEventListener('click', async () => {
   if (startButton.disabled) return;
   isRunning = true;
@@ -216,6 +271,7 @@ startButton.addEventListener('click', async () => {
 
 window.localApp.getCapabilities().then((state) => {
   capabilities = state;
+  showLanguageModelState(state.localLlm);
   if (!state.transcriptionReady) {
     document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala usa um modelo de IA local, sem chave ou envio do áudio. Para habilitar a transcrição, instale o mecanismo com o comando indicado abaixo. Os modelos de fala são baixados somente após confirmação e ficam no computador.</span>';
   }

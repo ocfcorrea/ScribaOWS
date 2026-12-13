@@ -25,6 +25,9 @@ user-data/
 work-data/
 models/
 model-cache/
+language-models/
+runtime/
+*.gguf
 outputs/
 output/
 artifacts/

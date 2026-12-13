@@ -2,7 +2,7 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 
 app.setName('Transcricao Local');
 app.setPath('userData', path.join(app.getPath('appData'), 'Transcricao Local'));
@@ -13,8 +13,21 @@ const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv
 const selectedPaths = new Map();
 let outputPath = null;
 let modelDirectory = null;
+let languageModelDirectory = null;
+let runtimeDirectory = null;
 let mainWindow = null;
 let transcriptionRunning = false;
+let languageModelInstalling = false;
+
+const LOCAL_LLM = Object.freeze({
+  runtimeUrl: 'https://github.com/ggml-org/llama.cpp/releases/download/b13144/llama-b13144-bin-win-vulkan-x64.zip',
+  runtimeSha256: '312dcd66ff7aecdffdea70702b62d46e75c19fb0517cb451d3a4acbd2b657129',
+  runtimeBytes: 38775523,
+  modelUrl: 'https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf?download=true',
+  modelSha256: 'fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634',
+  modelBytes: 3349516256,
+  modelFile: 'gemma-4-E2B_q4_0-it.gguf',
+});
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: false } },
@@ -30,6 +43,95 @@ function sendProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('transcription:progress', payload);
   }
+}
+
+function sendLlmProgress(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('llm:progress', payload);
+}
+
+async function downloadVerified(url, destination, expectedBytes, expectedSha256, label) {
+  const partialPath = `${destination}.part`;
+  const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(3 * 60 * 60 * 1000) });
+  if (!response.ok || !response.body) throw new Error(`Download do ${label} indisponível (HTTP ${response.status}).`);
+  const declaredLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength !== expectedBytes) throw new Error(`Tamanho inesperado no download do ${label}.`);
+
+  const handle = await fs.open(partialPath, 'w');
+  const hash = createHash('sha256');
+  let received = 0;
+  try {
+    for await (const chunk of response.body) {
+      received += chunk.byteLength;
+      if (received > expectedBytes) throw new Error(`O download do ${label} excedeu o tamanho esperado.`);
+      hash.update(chunk);
+      let offset = 0;
+      while (offset < chunk.byteLength) {
+        const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset, null);
+        if (bytesWritten < 1) throw new Error(`Não foi possível gravar o download do ${label}.`);
+        offset += bytesWritten;
+      }
+      sendLlmProgress({ type: 'download', label, percent: Math.floor(received / expectedBytes * 100) });
+    }
+    await handle.sync();
+  } catch (error) {
+    await handle.close();
+    await fs.rm(partialPath, { force: true });
+    throw error;
+  }
+  await handle.close();
+  if (received !== expectedBytes || hash.digest('hex') !== expectedSha256) {
+    await fs.rm(partialPath, { force: true });
+    throw new Error(`A verificação de integridade do ${label} falhou; o arquivo parcial foi removido.`);
+  }
+  await fs.rename(partialPath, destination);
+}
+
+async function listArchiveEntries(archivePath) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('tar.exe', ['-tf', archivePath], { windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    let output = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { output += chunk; });
+    child.once('error', () => reject(new Error('Não foi possível validar o pacote portable do runtime.')));
+    child.once('close', (code) => code === 0 ? resolve(output.split(/\r?\n/).filter(Boolean)) : reject(new Error('O pacote portable do runtime está inválido.')));
+  });
+}
+
+async function installLlmRuntime(archivePath) {
+  const entries = await listArchiveEntries(archivePath);
+  for (const entry of entries) {
+    const normalized = entry.replaceAll('\\', '/');
+    if (normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) || normalized.split('/').includes('..')) {
+      throw new Error('O pacote do runtime contém um caminho de extração não permitido.');
+    }
+  }
+  if (!entries.includes('llama-server.exe') || !entries.includes('ggml-vulkan.dll')) {
+    throw new Error('O pacote não contém os componentes esperados do runtime Vulkan.');
+  }
+  const staging = path.join(runtimeDirectory, `staging-${randomUUID()}`);
+  await fs.mkdir(staging, { recursive: false });
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn('tar.exe', ['-xf', archivePath, '-C', staging], { windowsHide: true, shell: false, stdio: 'ignore' });
+      child.once('error', () => reject(new Error('Não foi possível extrair o runtime local.')));
+      child.once('close', (code) => code === 0 ? resolve() : reject(new Error('A extração do runtime local falhou.')));
+    });
+    await fs.rm(path.join(runtimeDirectory, 'llama'), { recursive: true, force: true });
+    await fs.rename(staging, path.join(runtimeDirectory, 'llama'));
+  } catch (error) {
+    await fs.rm(staging, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+async function localLlmState() {
+  const modelPath = path.join(languageModelDirectory, LOCAL_LLM.modelFile);
+  const serverPath = path.join(runtimeDirectory, 'llama', 'llama-server.exe');
+  const [modelInstalled, runtimeInstalled] = await Promise.all([
+    fs.access(modelPath).then(() => true, () => false),
+    fs.access(serverPath).then(() => true, () => false),
+  ]);
+  return { modelInstalled, runtimeInstalled, ready: modelInstalled && runtimeInstalled, modelSizeBytes: LOCAL_LLM.modelBytes, runtimeSizeBytes: LOCAL_LLM.runtimeBytes };
 }
 
 async function probeWorker() {
@@ -94,7 +196,11 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   modelDirectory = path.join(app.getPath('userData'), 'models');
+  languageModelDirectory = path.join(app.getPath('userData'), 'language-models');
+  runtimeDirectory = path.join(app.getPath('userData'), 'runtime');
   await fs.mkdir(modelDirectory, { recursive: true });
+  await fs.mkdir(languageModelDirectory, { recursive: true });
+  await fs.mkdir(runtimeDirectory, { recursive: true });
   protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     if (url.hostname !== 'ui' || request.method !== 'GET') {
@@ -165,7 +271,50 @@ ipcMain.handle('output:select', async (event) => {
 ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
   const state = await probeWorker();
-  return { ...state, networkRequestsEnabled: false };
+  return { ...state, localLlm: await localLlmState(), networkRequestsEnabled: false };
+});
+
+ipcMain.handle('llm:install', async (event) => {
+  assertTrustedSender(event);
+  if (languageModelInstalling) throw new Error('A preparação do modelo local já está em andamento.');
+  const state = await localLlmState();
+  if (state.ready) return state;
+  const confirmation = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    buttons: ['Baixar Gemma local', 'Cancelar'],
+    defaultId: 1,
+    cancelId: 1,
+    title: 'Preparar IA local',
+    message: `O download exige aproximadamente ${((LOCAL_LLM.modelBytes + (state.runtimeInstalled ? 0 : LOCAL_LLM.runtimeBytes)) / 1e9).toFixed(2)} GB de espaço livre.`,
+    detail: `O modelo Gemma 4 E2B Q4 (cerca de 3,35 GB)${state.runtimeInstalled ? '' : ' e o runtime llama.cpp para Vulkan (cerca de 38 MB)'} serão baixados de suas fontes oficiais e armazenados no diretório local do aplicativo. Os arquivos de áudio, vídeo e transcrição não são enviados. O modelo não está incluído no Git. Em placas com pouca VRAM, parte do processamento pode ocorrer na memória RAM/CPU e ficar mais lento.`,
+  });
+  if (confirmation.response !== 0) return { canceled: true, ...(await localLlmState()) };
+
+  languageModelInstalling = true;
+  const archivePath = path.join(runtimeDirectory, 'llama-runtime.zip');
+  const modelPath = path.join(languageModelDirectory, LOCAL_LLM.modelFile);
+  try {
+    if (!state.runtimeInstalled) {
+      sendLlmProgress({ type: 'status', message: 'Baixando runtime local verificado…' });
+      await downloadVerified(LOCAL_LLM.runtimeUrl, archivePath, LOCAL_LLM.runtimeBytes, LOCAL_LLM.runtimeSha256, 'runtime');
+      sendLlmProgress({ type: 'status', message: 'Validando e preparando runtime…' });
+      await installLlmRuntime(archivePath);
+      await fs.rm(archivePath, { force: true });
+    }
+    if (!state.modelInstalled) {
+      sendLlmProgress({ type: 'status', message: 'Baixando Gemma 4 E2B Q4 (3,35 GB)…' });
+      await downloadVerified(LOCAL_LLM.modelUrl, modelPath, LOCAL_LLM.modelBytes, LOCAL_LLM.modelSha256, 'modelo Gemma');
+    }
+    const installed = await localLlmState();
+    sendLlmProgress({ type: 'complete', message: 'Runtime e modelo local estão prontos.' });
+    return installed;
+  } catch (error) {
+    await fs.rm(archivePath, { force: true }).catch(() => {});
+    sendLlmProgress({ type: 'error', message: error.message });
+    throw error;
+  } finally {
+    languageModelInstalling = false;
+  }
 });
 
 function modelCacheExists(model) {

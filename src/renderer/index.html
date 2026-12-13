@@ -87,6 +87,11 @@
         <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>Será habilitado no modo completo; a transcrição atual mantém um arquivo de saída por gravação.</small></span></label>
       </div>
       <div class="gpu-note"><span aria-hidden="true">◈</span> Automático tenta usar a NVIDIA e recorre à CPU se necessário. CUDA no Windows requer instalar os componentes NVIDIA opcionais.</div>
+      <div class="llm-setup">
+        <div class="llm-setup-copy"><strong>Modelo de linguagem local (Gemma 4 E2B Q4)</strong><span id="llm-status">Ainda não instalado. Download opcional de aproximadamente 3,4 GB; não requer chave de API.</span></div>
+        <button id="install-llm" class="button button-small" type="button">Preparar modelo local</button>
+      </div>
+      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com 2 GB de VRAM, o modelo pode dividir o trabalho entre GPU e memória RAM/CPU, com desempenho menor. O uso do modelo ainda não habilita os modos de resumo nesta versão.</p>
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>

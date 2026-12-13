@@ -9,6 +9,7 @@ Aplicativo desktop local-first para transformar gravações de aulas e reuniões
 - Transcrição básica usa reconhecimento de fala local e não precisa de chave de API.
 - Recursos de linguagem avançados podem usar um modelo local ou, se a pessoa optar, um provedor de IA configurado por ela.
 - GPU NVIDIA é opcional; processamento em CPU deve continuar disponível.
+- Recursos de linguagem podem usar um runtime `llama.cpp` gerenciado pelo próprio aplicativo e o modelo Gemma local, sem instalar Ollama.
 - Dados temporários, modelos e resultados ficam fora do controle de versão.
 - O sumário do `.docx` será um campo nativo do Word, com paginação atualizável.
 
@@ -38,13 +39,22 @@ Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
 
 A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o perfil GPU instala cuBLAS, CUDA Runtime 12 e cuDNN 9 no ambiente isolado; o worker adiciona as DLLs apenas ao processo local. Sem CUDA compatível, selecione Automático ou CPU. O PyAV está fixado em 18.1.0 para manter compatibilidade com faster-whisper 1.2.1.
 
+### Modelo de linguagem local (preparação experimental)
+
+Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. O uso atual do modelo não habilita os modos de limpeza/resumo, que continuam em desenvolvimento.
+
+O instalador fixa o release `b13144` do `llama.cpp` e valida SHA-256 do pacote e dos pesos antes de usá-los. Os pesos do modelo são distribuídos pelo repositório oficial Google Gemma no Hugging Face. O download grande requer conexão e espaço em disco; não há retomada após interrupção nesta fase. A RTX 3070 de 8 GB pode acomodar o modelo Q4 com contexto conservador, mas o uso real depende da memória disponível. Em GPU de 2 GB, o runtime pode descarregar apenas parte das camadas e usar RAM/CPU, com desempenho menor; não promete execução rápida ou compatível em qualquer máquina.
+
+O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. Não use gravações sensíveis com qualquer API remota sem consentir explicitamente com o envio do texto/transcrição. Um adaptador de API gratuita com cotas variáveis pode ser adicionado futuramente; não está habilitado nesta versão.
+
 O modelo `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A implementação atual executa transcrição separada para cada arquivo selecionado e grava TXT com timestamps na pasta escolhida. O protótipo ainda não gera resumos, capturas nem DOCX; o botão de processamento fica desabilitado quando esses modos estão selecionados. O worker foi verificado com fala sintética em português na RTX 3070; a qualidade em gravações reais ainda precisa de avaliação.
 
 ## Estado do projeto
 
 - Fase 1: documentação, estrutura Obsidian, regras de segurança e Git local.
 - Fase 2: protótipo Electron da interface e seleção local de caminhos.
-- Fase 3: integração do motor local faster-whisper, configuração de GPU e saída TXT em desenvolvimento.
+- Fase 3: integração do motor local faster-whisper, configuração de GPU e saída TXT.
+- Fase 4: preparação opcional de runtime portable Vulkan e Gemma 4 local, com confirmação e verificação SHA-256; integração aos modos de texto pendente.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 
@@ -54,7 +64,7 @@ Leia [AGENTS.md](AGENTS.md) antes de alterar o repositório. Ele contém regras 
 
 Não coloque gravações, transcrições reais, chaves, tokens ou dados pessoais no Git. Consulte [`.gitignore`](.gitignore).
 
-Tokens de provedores ainda não são solicitados nesta versão. Quando a integração de linguagem for implementada, o armazenamento será criptografado com o mecanismo seguro do Windows via Electron; .env não será usado como cofre, pois armazena texto puro.
+Tokens de provedores ainda não são solicitados nesta versão. O modelo local não precisa de token. Uma futura API remota deve ser opt-in, declarar o envio de transcrição/texto e usar armazenamento seguro do Windows via Electron; .env não será usado como cofre, pois armazena texto puro.
 
 O worker de transcrição foi verificado com fala sintética em português na RTX 3070. A qualidade em gravações reais ainda requer avaliação.
 
