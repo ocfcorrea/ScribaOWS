@@ -37,10 +37,15 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .button-small { padding: 8px 10px; font-size: 11px; }
 .muted { color: var(--muted); font-size: 11px; }
 .file-list { list-style: none; margin: 10px 0 0; padding: 0; }
-.file-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid #edf1f5; border-radius: 7px; margin-top: 6px; }
+.file-item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid #edf1f5; border-radius: 7px; margin-top: 6px; }
+.file-number { flex: 0 0 22px; color: #93a0ac; font-size: 9px; font-variant-numeric: tabular-nums; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #314457; font-size: 12px; }
-.file-size { flex-shrink: 0; padding-left: 14px; color: #84919c; font-size: 10px; }
-.remove-file { margin-left: 10px; border: 0; background: transparent; color: #83909b; cursor: pointer; font-size: 15px; }
+.file-size { flex-shrink: 0; margin-left: auto; padding-left: 14px; color: #84919c; font-size: 10px; }
+.file-controls { flex: 0 0 auto; display: flex; align-items: center; }
+.icon-button { width: 24px; height: 24px; border: 0; border-radius: 5px; background: transparent; color: #71808c; cursor: pointer; font-size: 13px; }
+.icon-button:hover:not(:disabled) { background: #edf3f9; color: #245fa7; }
+.icon-button:disabled { color: #c7d0d8; cursor: default; }
+.remove-file { margin-left: 3px; font-size: 17px; }
 .output-row { display: flex; align-items: center; gap: 11px; margin-top: 15px; padding: 11px 12px; background: #f8fafc; border: 1px solid #edf1f5; border-radius: 8px; }
 .output-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: #eaf2fd; color: #3b6da9; font-size: 18px; }
 .output-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
@@ -59,15 +64,22 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .mode-option-wide { grid-column: span 2; min-height: 70px; }
 .info-note { display: flex; gap: 9px; margin-top: 13px; padding: 10px 11px; border-radius: 7px; background: #f4f8fc; color: #627383; font-size: 10px; line-height: 1.45; }
 .info-icon { display: grid; flex: 0 0 16px; height: 16px; place-items: center; border-radius: 50%; background: #dceafb; color: #3d6fa9; font: 700 10px Georgia,serif; }
-.settings-grid { display: grid; grid-template-columns: 250px 1fr; align-items: center; gap: 19px; }
+.settings-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; color: #415465; font-size: 10px; font-weight: 650; }
 .field select { height: 35px; padding: 0 9px; border: 1px solid #dce4ec; border-radius: 7px; background: #fff; color: #34495b; font-size: 11px; }
 .check-field { display: flex; align-items: flex-start; gap: 8px; color: #34495b; font-size: 11px; }
 .check-field input { accent-color: var(--blue); }
 .check-field span { display: flex; flex-direction: column; gap: 4px; }
 .check-field small { color: var(--muted); font-size: 10px; }
+.setting-disabled { grid-column: 1 / -1; opacity: .65; }
 .gpu-note { margin-top: 12px; color: #768594; font-size: 10px; }
 .gpu-note span { padding-right: 5px; color: #589067; }
+.progress-panel { margin: -3px 0 14px; padding: 15px 18px; border: 1px solid #cddff2; border-radius: 9px; background: #f6f9fd; }
+.progress-panel[hidden] { display: none; }
+.progress-copy { display: flex; flex-direction: column; gap: 5px; }
+.progress-copy strong { font-size: 11px; }
+.progress-copy span { color: #607283; font-size: 10px; }
+.progress-panel progress { width: 100%; height: 6px; margin-top: 11px; accent-color: var(--blue); }
 .action-panel { display: flex; align-items: center; justify-content: space-between; padding: 17px 19px; border-radius: 10px; background: #edf3fb; }
 .action-panel strong { font-size: 12px; }
 .action-panel p { margin: 4px 16px 0 0; max-width: 600px; color: #667788; font-size: 10px; line-height: 1.4; }

@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
+
+
+def emit(kind: str, **data: Any) -> None:
+    print(json.dumps({"type": kind, **data}, ensure_ascii=False), flush=True)
+
+
+def register_nvidia_dll_directories() -> None:
+    if os.name != "nt":
+        return
+    site_packages = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    for component in ("cublas", "cudnn"):
+        dll_dir = site_packages / component / "bin"
+        if dll_dir.is_dir():
+            os.add_dll_directory(str(dll_dir))
+
+
+def get_cuda_device_count() -> int:
+    register_nvidia_dll_directories()
+    import ctranslate2
+
+    return ctranslate2.get_cuda_device_count()
+
+
+def check_installation() -> dict[str, Any]:
+    result: dict[str, Any] = {"transcriptionReady": False, "cudaAvailable": False}
+    try:
+        import faster_whisper  # noqa: F401
+        result["transcriptionReady"] = True
+        try:
+            result["cudaAvailable"] = get_cuda_device_count() > 0
+        except Exception:
+            result["cudaAvailable"] = False
+    except Exception:
+        pass
+    return result
+
+
+def timestamp(seconds: float) -> str:
+    total = max(0, int(seconds))
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+
+
+def safe_stem(path: Path) -> str:
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", path.stem).strip(" .")
+    return (stem[:100] or "gravacao")
+
+
+def transcribe_one(
+    model: Any,
+    input_path: Path,
+    output_dir: Path,
+    language: str | None,
+    file_index: int,
+    file_count: int,
+) -> Path:
+    import av
+
+    with av.open(str(input_path)) as container:
+        duration = float(container.duration or 0) / av.time_base
+
+    created = datetime.now().strftime("%Y%m%d_%H%M%S")
+    destination = output_dir / f"{safe_stem(input_path)}_{created}_{uuid.uuid4().hex[:6]}_transcricao.txt"
+    temporary = destination.with_suffix(".part")
+
+    emit("file-start", index=file_index, count=file_count, duration=duration)
+    segments, info = model.transcribe(
+        str(input_path),
+        language=language,
+        beam_size=5,
+        vad_filter=True,
+        condition_on_previous_text=True,
+    )
+
+    try:
+        with temporary.open("x", encoding="utf-8", newline="\n") as output:
+            output.write(f"Idioma detectado: {info.language}\n")
+            output.write(f"Duração aproximada: {timestamp(duration)}\n\n")
+            for segment in segments:
+                clean_text = segment.text.strip()
+                if clean_text:
+                    output.write(f"[{timestamp(segment.start)}] {clean_text}\n")
+                percent = min(100, int((segment.end / duration) * 100)) if duration > 0 else 0
+                emit("progress", index=file_index, count=file_count, percent=percent)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, destination)
+        return destination
+    except Exception:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--input", action="append", default=[])
+    parser.add_argument("--output-dir")
+    parser.add_argument("--model", default="small", choices=sorted(ALLOWED_MODELS))
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
+    parser.add_argument("--language", default="auto")
+    parser.add_argument("--download-root", required=True)
+    return parser.parse_args()
+
+
+def run() -> int:
+    args = parse_args()
+    if args.check:
+        print(json.dumps(check_installation()))
+        return 0
+
+    if not args.input or not args.output_dir:
+        emit("error", message="Selecione uma gravação e uma pasta de saída.")
+        return 2
+
+    inputs = [Path(item).resolve(strict=True) for item in args.input]
+    if any(not path.is_file() for path in inputs):
+        emit("error", message="Um dos arquivos selecionados não está disponível.")
+        return 2
+    output_dir = Path(args.output_dir).resolve(strict=True)
+    if not output_dir.is_dir():
+        emit("error", message="A pasta de saída não está disponível.")
+        return 2
+    if args.model not in ALLOWED_MODELS:
+        emit("error", message="O modelo selecionado não é permitido.")
+        return 2
+
+    register_nvidia_dll_directories()
+    from faster_whisper import WhisperModel
+
+    device = args.device
+    if device == "auto":
+        try:
+            device = "cuda" if get_cuda_device_count() > 0 else "cpu"
+        except Exception:
+            device = "cpu"
+
+    attempts = [device]
+    if args.device == "auto" and device == "cuda":
+        attempts.append("cpu")
+
+    download_root = str(Path(args.download_root).resolve())
+    completed_paths: set[Path] = set()
+    for attempt_index, selected_device in enumerate(attempts):
+        try:
+            emit("status", message="Carregando modelo local de reconhecimento de fala.", device=selected_device)
+            compute_type = "float16" if selected_device == "cuda" else "int8"
+            model = WhisperModel(args.model, device=selected_device, compute_type=compute_type, download_root=download_root)
+            for index, input_path in enumerate(inputs, start=1):
+                if input_path in completed_paths:
+                    continue
+                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs))
+                completed_paths.add(input_path)
+            emit("complete", count=len(completed_paths), device=selected_device)
+            return 0
+        except Exception as error:
+            if attempt_index + 1 < len(attempts):
+                emit("status", message="GPU indisponível; continuando pela CPU.", device="cpu")
+                continue
+            print(f"Transcrição interrompida: {type(error).__name__}", file=sys.stderr)
+            emit("error", message="Não foi possível transcrever. Confira o mecanismo local, o modelo e o espaço disponível.")
+            return 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(run())

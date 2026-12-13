@@ -4,7 +4,12 @@ const chooseOutput = document.querySelector('#choose-output');
 const fileList = document.querySelector('#file-list');
 const fileCount = document.querySelector('#file-count');
 const outputName = document.querySelector('#output-name');
+const startButton = document.querySelector('#start-process');
+const progressPanel = document.querySelector('#progress-panel');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
+let outputSelected = false;
+let isRunning = false;
+let capabilities = { transcriptionReady: false, cudaAvailable: false };
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -15,30 +20,101 @@ function formatSize(bytes) {
   return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
+function selectedMode() {
+  return document.querySelector('input[name="mode"]:checked')?.value || 'transcript';
+}
+
+function updateAction() {
+  const title = document.querySelector('#ready-title');
+  const description = document.querySelector('#ready-description');
+  const mode = selectedMode();
+  const gpuUnavailable = document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
+  const canStart = mode === 'transcript' && capabilities.transcriptionReady && files.size > 0 && outputSelected && !isRunning && !gpuUnavailable;
+  startButton.disabled = !canStart;
+  if (isRunning) return;
+  if (mode !== 'transcript') {
+    title.textContent = 'Este modo está em desenvolvimento';
+    description.textContent = 'Nesta versão, o mecanismo local gera apenas transcrições. Os demais modos serão habilitados quando seus componentes estiverem prontos.';
+  } else if (!capabilities.transcriptionReady) {
+    title.textContent = 'Configure o mecanismo local';
+    description.textContent = 'Execute .\\scripts\\setup-local.ps1 para instalar a transcrição local. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
+  } else if (gpuUnavailable) {
+    title.textContent = 'CUDA não está disponível';
+    description.textContent = 'Instale os componentes NVIDIA opcionais ou selecione Automático para permitir o fallback local em CPU.';
+  } else if (!files.size || !outputSelected) {
+    title.textContent = 'Selecione arquivos e a pasta de saída';
+    description.textContent = 'Os arquivos serão lidos localmente e uma transcrição separada será criada para cada gravação selecionada.';
+  } else {
+    title.textContent = 'Pronto para transcrever';
+    description.textContent = capabilities.cudaAvailable ? 'A GPU NVIDIA está disponível; Automático pode usá-la e recorrer à CPU se necessário.' : 'O mecanismo está pronto. Automático usará CPU porque CUDA não está disponível.';
+  }
+}
+
+function reorderFiles(ids) {
+  const reordered = new Map();
+  for (const id of ids) if (files.has(id)) reordered.set(id, files.get(id));
+  for (const [id, file] of files) if (!reordered.has(id)) reordered.set(id, file);
+  files.clear();
+  for (const pair of reordered) files.set(...pair);
+}
+
 function renderFiles() {
   fileList.replaceChildren();
-  for (const [id, file] of files) {
+  const entries = [...files.entries()];
+  entries.forEach(([id, file], index) => {
     const row = document.createElement('li');
     row.className = 'file-item';
+    const number = document.createElement('span');
+    number.className = 'file-number';
+    number.textContent = String(index + 1).padStart(2, '0');
     const name = document.createElement('span');
     name.className = 'file-name';
     name.textContent = file.name;
     const size = document.createElement('span');
     size.className = 'file-size';
     size.textContent = formatSize(file.size);
+    const controls = document.createElement('span');
+    controls.className = 'file-controls';
+    const moveUp = document.createElement('button');
+    moveUp.type = 'button';
+    moveUp.className = 'icon-button';
+    moveUp.setAttribute('aria-label', `Mover ${file.name} para cima`);
+    moveUp.textContent = '↑';
+    moveUp.disabled = index === 0 || isRunning;
+    moveUp.addEventListener('click', () => {
+      const ids = entries.map(([key]) => key);
+      [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
+      reorderFiles(ids);
+      renderFiles();
+    });
+    const moveDown = document.createElement('button');
+    moveDown.type = 'button';
+    moveDown.className = 'icon-button';
+    moveDown.setAttribute('aria-label', `Mover ${file.name} para baixo`);
+    moveDown.textContent = '↓';
+    moveDown.disabled = index === entries.length - 1 || isRunning;
+    moveDown.addEventListener('click', () => {
+      const ids = entries.map(([key]) => key);
+      [ids[index], ids[index + 1]] = [ids[index + 1], ids[index]];
+      reorderFiles(ids);
+      renderFiles();
+    });
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'remove-file';
+    remove.className = 'icon-button remove-file';
     remove.setAttribute('aria-label', `Remover ${file.name}`);
     remove.textContent = '×';
+    remove.disabled = isRunning;
     remove.addEventListener('click', async () => {
       await window.localApp.forgetMedia(id);
       files.delete(id);
       renderFiles();
+      updateAction();
     });
-    row.append(name, size, remove);
+    controls.append(moveUp, moveDown, remove);
+    row.append(number, name, size, controls);
     fileList.append(row);
-  }
+  });
   const count = files.size;
   fileCount.textContent = count === 0 ? 'Nenhum arquivo selecionado' : `${count} arquivo${count === 1 ? '' : 's'} selecionado${count === 1 ? '' : 's'}`;
 }
@@ -49,7 +125,8 @@ chooseFiles.addEventListener('click', async () => {
     const selected = await window.localApp.selectMedia();
     for (const file of selected) files.set(file.id, file);
     renderFiles();
-  } catch (error) {
+    updateAction();
+  } catch {
     document.querySelector('#ready-title').textContent = 'Não foi possível selecionar os arquivos';
     document.querySelector('#ready-description').textContent = 'Feche e abra o seletor novamente. Nenhum arquivo foi enviado.';
   } finally {
@@ -61,7 +138,11 @@ chooseOutput.addEventListener('click', async () => {
   chooseOutput.disabled = true;
   try {
     const name = await window.localApp.selectOutput();
-    if (name) outputName.textContent = name;
+    if (name) {
+      outputName.textContent = name;
+      outputSelected = true;
+    }
+    updateAction();
   } catch {
     outputName.textContent = 'Não foi possível acessar a pasta';
   } finally {
@@ -72,11 +153,71 @@ chooseOutput.addEventListener('click', async () => {
 for (const option of modeOptions) {
   option.addEventListener('change', () => {
     for (const item of modeOptions) item.classList.toggle('selected', item.querySelector('input').checked);
+    updateAction();
   });
 }
 
-window.localApp.getCapabilities().then((capabilities) => {
-  if (!capabilities.networkRequestsEnabled) {
-    document.querySelector('#ready-description').textContent = 'Interface local pronta. O mecanismo de transcrição será integrado na próxima fase; nenhum arquivo será enviado.';
+document.querySelector('#join-timeline').disabled = true;
+document.querySelector('#device').addEventListener('change', updateAction);
+
+window.localApp.onTranscriptionProgress((event) => {
+  progressPanel.hidden = false;
+  const message = document.querySelector('#progress-message');
+  const bar = document.querySelector('#progress-bar');
+  if (event.type === 'status') message.textContent = event.message;
+  if (event.type === 'file-start') {
+    message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}…`;
+    bar.value = 0;
   }
-}).catch(() => {});
+  if (event.type === 'progress') {
+    message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}… ${event.percent}%`;
+    bar.value = event.percent;
+  }
+  if (event.type === 'complete') {
+    message.textContent = `${event.count} transcrição${event.count === 1 ? '' : 'ões'} concluída${event.count === 1 ? '' : 's'}. Confira a pasta de saída.`;
+    bar.value = 100;
+  }
+  if (event.type === 'error') message.textContent = event.message;
+});
+
+startButton.addEventListener('click', async () => {
+  if (startButton.disabled) return;
+  isRunning = true;
+  startButton.disabled = true;
+  chooseFiles.disabled = true;
+  chooseOutput.disabled = true;
+  startButton.textContent = 'Processando…';
+  document.querySelector('#ready-title').textContent = 'Transcrição em andamento';
+  progressPanel.hidden = false;
+  document.querySelector('#progress-message').textContent = 'Preparando o modelo local…';
+  document.querySelector('#progress-bar').value = 0;
+  renderFiles();
+  updateAction();
+  try {
+    const result = await window.localApp.startTranscription({
+      ids: [...files.keys()],
+      mode: selectedMode(),
+      device: document.querySelector('#device').value,
+      model: document.querySelector('#model').value,
+      language: document.querySelector('#language').value,
+    });
+    if (result?.canceled) document.querySelector('#progress-message').textContent = 'Download do modelo cancelado. Nenhum arquivo de mídia foi processado.';
+  } catch (error) {
+    document.querySelector('#progress-message').textContent = error.message || 'O processamento foi interrompido.';
+  } finally {
+    isRunning = false;
+    chooseFiles.disabled = false;
+    chooseOutput.disabled = false;
+    startButton.innerHTML = 'Iniciar processamento <span aria-hidden="true">→</span>';
+    renderFiles();
+    updateAction();
+  }
+});
+
+window.localApp.getCapabilities().then((state) => {
+  capabilities = state;
+  if (!state.transcriptionReady) {
+    document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala usa um modelo de IA local, sem chave ou envio do áudio. Para habilitar a transcrição, instale o mecanismo com o comando indicado abaixo. Os modelos de fala são baixados somente após confirmação e ficam no computador.</span>';
+  }
+  updateAction();
+}).catch(() => updateAction());

@@ -1,8 +1,8 @@
 ﻿# Visão de arquitetura inicial
 
-## Direção proposta
+## Direção
 
-Aplicativo desktop Electron local-first, com orquestração Node.js. A interface do Electron seleciona arquivos e opções por API nativa; um processo local controlado pelo aplicativo executa o pipeline e grava os resultados na pasta escolhida. A UI não recebe bytes da mídia nem caminhos absolutos: o processo principal mantém caminhos atrás de identificadores temporários.
+Aplicativo desktop Electron local-first, com orquestração Node.js. A interface seleciona arquivos e opções por API nativa; um processo Python local executa o reconhecimento de fala e grava resultados na pasta escolhida. A UI não recebe bytes da mídia nem caminhos absolutos: o processo principal mantém caminhos atrás de identificadores temporários.
 
 ## Protótipo atual
 
@@ -11,33 +11,43 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Preload expõe apenas operações IPC específicas.
 - Processo principal abre seletores nativos, valida a origem IPC e mantém caminhos de mídia/saída em memória.
 - Renderer não possui conexão de rede; a CSP bloqueia conexões e conteúdo remoto.
-- Mecanismo de transcrição ainda não está integrado; o botão de processamento permanece desabilitado.
+- Motor local faster-whisper, modo de transcrição e TXT com timestamps estão implementados. O uso exige instalar o ambiente pelo script local.
+- Modelos baixam apenas após confirmação e ficam em diretório de dados do aplicativo; não se enviam mídias.
+- Sumário, limpeza por LLM, captura de slides e DOCX ainda não estão integrados.
 
-## Pipeline conceitual
+## Pipeline atual de transcrição
 
-1. Validar caminhos, formatos, espaço disponível e dependências.
-2. Extrair áudio e quadros com ferramenta local.
-3. Transcrever com modelo ASR local, usando CUDA quando habilitado e disponível; permitir CPU como fallback.
-4. Detectar mudanças de slide e eliminar capturas duplicadas usando análise local.
-5. Se solicitado, enviar somente o texto ou quadros necessários ao modelo de linguagem escolhido; alternativa local deve ser oferecida.
-6. Montar TXT/MD e, no modo completo, DOCX com capturas, timestamps, estilos de títulos e campo TOC nativo.
-7. Salvar arquivos de trabalho e resultados conforme as opções de retenção; limpar somente temporários pertencentes ao job.
+1. Selecionar uma ou mais gravações pelo diálogo nativo.
+2. Confirmar o modelo local na primeira utilização; pesos são armazenados no computador.
+3. Escolher modelo, idioma e dispositivo (automático, NVIDIA CUDA ou CPU).
+4. Node inicia o worker Python com argumentos separados, sem shell.
+5. O worker processa arquivos sequencialmente, emite progresso sem texto transcrito e cria um TXT independente por entrada.
+6. O modo automático tenta CUDA e recorre a CPU se o acelerador falhar.
 
-## Componentes a avaliar
+## Pipeline planejado
 
-- Áudio/vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
-- ASR local e GPU: Whisper/faster-whisper ou whisper.cpp; verificar compatibilidade CUDA no Windows e licença dos modelos.
-- LLM: integração opcional com servidor local compatível (por exemplo, Ollama) e provedores por API em adaptadores separados.
+1. Extrair áudio e quadros com ferramenta local.
+2. Detectar mudanças de slide e eliminar capturas duplicadas por análise local.
+3. Se solicitado, enviar somente texto ou quadros ao modelo de linguagem/visão que o usuário selecionar; alternativa local deve ser oferecida.
+4. Montar resumo e relatório completos.
+5. Gerar DOCX com capturas, timestamps, estilos de títulos e campo TOC nativo.
+6. Salvar arquivos de trabalho/resultados conforme opção de retenção e limpar apenas temporários pertencentes ao job.
+
+## Componentes
+
+- Áudio e vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
+- ASR local: faster-whisper 1.2.1, via Python. O perfil NVIDIA usa CTranslate2, CUDA 12 e cuDNN 9; verificar a compatibilidade do runtime em cada instalação Windows.
+- LLM: integração opcional com modelo local compatível (por exemplo, Ollama) e provedores por API em adaptadores separados.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.
 
-## Segurança de arquitetura
+## Segurança
 
-- Renderer sem Node.js direto; IPC estritamente validado.
-- Sem upload de mídia. Sem chamadas de rede automáticas, exceto downloads de modelos e chamadas explicitamente habilitadas pelo usuário.
-- Conteúdo da interface servido por protocolo local com allowlist; nenhum servidor HTTP de rede é aberto.
+- Renderer sem Node.js direto; IPC validado.
+- Sem upload de mídia. Sem chamadas de rede automáticas, exceto downloads de modelos confirmados e chamadas externas que o usuário habilite explicitamente.
+- Conteúdo da UI servido por protocolo local com allowlist; nenhum servidor HTTP de rede é aberto.
 - Segredos fora do repositório e preferencialmente no cofre de credenciais do sistema.
-- Fila com uso limitado de VRAM; descarregar modelos entre fases se necessário.
+- Fila limita uso de VRAM; descarregar modelos entre fases se necessário.
 
 ## Observação
 
-A UI atual é um protótipo; não transcreve mídia. Dependências e decisões finais do pipeline ficam pendentes de protótipos e verificação de licenças.
+A transcrição está implementada, mas ainda não foi executada contra uma gravação de referência nesta fase. Outras saídas continuam pendentes.

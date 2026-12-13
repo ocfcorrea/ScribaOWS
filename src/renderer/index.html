@@ -26,7 +26,7 @@
     <section class="card source-card" aria-labelledby="source-title">
       <div class="section-heading">
         <div class="step">1</div>
-        <div><h2 id="source-title">Selecione as gravações</h2><p>Você pode escolher mais de um arquivo e ajustar a ordem depois.</p></div>
+        <div><h2 id="source-title">Selecione as gravações</h2><p>Você pode escolher várias gravações, alterar a ordem e gerar uma transcrição separada para cada arquivo.</p></div>
       </div>
       <div class="file-actions">
         <button id="choose-files" class="button button-secondary" type="button"><span aria-hidden="true">＋</span> Escolher áudio ou vídeo</button>
@@ -81,10 +81,17 @@
         <div><h2 id="settings-title">Recursos e linha do tempo</h2><p>As gravações serão processadas em sequência.</p></div>
       </div>
       <div class="settings-grid">
-        <label class="field"><span>Processamento de fala</span><select id="compute-mode"><option value="auto">Automático (GPU se disponível)</option><option value="nvidia">NVIDIA CUDA</option><option value="cpu">Somente CPU</option></select></label>
-        <label class="check-field"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações em sequência</strong><small>O documento mantém timestamps e identifica o arquivo de origem.</small></span></label>
+        <label class="field"><span>Processamento de fala</span><select id="device"><option value="auto">Automático (GPU se disponível)</option><option value="cuda">NVIDIA CUDA</option><option value="cpu">Somente CPU</option></select></label>
+        <label class="field"><span>Modelo de fala</span><select id="model"><option value="small" selected>Small — equilibrado</option><option value="medium">Medium — maior uso de memória</option><option value="large-v3-turbo">Large v3 Turbo — melhor qualidade, mais recursos</option><option value="base">Base — menor</option></select></label>
+        <label class="field"><span>Idioma falado</span><select id="language"><option value="auto" selected>Detectar automaticamente</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
+        <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>Será habilitado no modo completo; a transcrição atual mantém um arquivo de saída por gravação.</small></span></label>
       </div>
-      <div class="gpu-note"><span aria-hidden="true">◈</span> O modo automático verifica a GPU local e usa CPU se não houver suporte compatível.</div>
+      <div class="gpu-note"><span aria-hidden="true">◈</span> Automático tenta usar a NVIDIA e recorre à CPU se necessário. CUDA no Windows requer instalar os componentes NVIDIA opcionais.</div>
+    </section>
+
+    <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>
+      <div class="progress-copy"><strong>Processamento local</strong><span id="progress-message">Aguardando início…</span></div>
+      <progress id="progress-bar" max="100" value="0"></progress>
     </section>
 
     <section class="action-panel">

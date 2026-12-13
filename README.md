@@ -1,4 +1,4 @@
-﻿# Transcrição Local
+# Transcrição Local
 
 Aplicativo desktop local-first para transformar gravações de aulas e reuniões em transcrições, relatórios e documentos Word com capturas de tela sincronizadas.
 
@@ -22,20 +22,29 @@ Aplicativo desktop local-first para transformar gravações de aulas e reuniões
 
 ## Desenvolvimento local
 
-Requer Node.js. Instale as dependências e abra o protótipo:
+Requer Node.js 24+ e Python 3.12+ no Windows. Instale o aplicativo e o motor local:
 
 ```powershell
 npm install
+.\scripts\setup-local.ps1
 npm start
 ```
 
-O protótipo atual abre a interface local e permite selecionar arquivos e uma pasta de saída. Ainda não executa transcrição nem grava resultados. Essas ações só serão habilitadas após a integração e validação dos motores locais.
+Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
+
+```powershell
+.\scripts\setup-local.ps1 -EnableNvidia
+```
+
+A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o motor local requer suporte CUDA 12/cuDNN 9 e driver compatível. Sem CUDA, selecione Automático ou CPU.
+
+A implementação atual executa transcrição separada para cada arquivo selecionado e grava TXT com timestamps na pasta escolhida. O protótipo ainda não gera resumos, capturas nem DOCX; o botão de processamento fica desabilitado quando esses modos estão selecionados.
 
 ## Estado do projeto
 
 - Fase 1: documentação, estrutura Obsidian, regras de segurança e Git local.
 - Fase 2: protótipo Electron da interface e seleção local de caminhos.
-- Próxima fase: desenhar e integrar o motor local de reconhecimento de fala, incluindo fallback CPU e opção NVIDIA.
+- Fase 3: integração do motor local faster-whisper, configuração de GPU e saída TXT em desenvolvimento.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 
