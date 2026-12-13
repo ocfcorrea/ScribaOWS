@@ -24,6 +24,7 @@
 | ZIP do runtime grava fora da pasta do aplicativo | Conferir todos os nomes do arquivo compactado antes da extração, rejeitando caminho absoluto e `..`; extrair apenas em staging dentro de `userData` |
 | API remota recebe conteúdo sensível sem intenção | Nenhum fallback remoto; futura integração exige escolha do provedor e aviso/consentimento antes do envio de transcrições |
 | Outro processo local tenta chamar o LLM ativo | Servidor vinculado somente a `127.0.0.1`, porta aleatória efêmera, chave aleatória de curta duração para APIs de geração e desligamento ao final do job; health check não recebe dados |
+| Runtime local herda credenciais do ambiente do aplicativo | Iniciar `llama-server` com conjunto mínimo de variáveis do Windows; não herdar variáveis arbitrárias como tokens de provedores |
 
 ## Regra de rede
 

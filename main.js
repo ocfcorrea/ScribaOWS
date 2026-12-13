@@ -52,6 +52,15 @@ function sendLlmProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('llm:progress', payload);
 }
 
+function languageRuntimeEnvironment() {
+  const environment = {};
+  for (const key of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'PATH']) {
+    if (process.env[key]) environment[key] = process.env[key];
+  }
+  environment.LLAMA_ARG_ENDPOINT_METRICS = 'false';
+  return environment;
+}
+
 async function downloadVerified(url, destination, expectedBytes, expectedSha256, label) {
   const partialPath = `${destination}.part`;
   const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(3 * 60 * 60 * 1000) });
@@ -397,7 +406,7 @@ async function startLanguageServer(device) {
     windowsHide: true,
     shell: false,
     stdio: ['ignore', 'ignore', 'ignore'],
-    env: { ...process.env, LLAMA_ARG_ENDPOINT_METRICS: 'false' },
+    env: languageRuntimeEnvironment(),
   });
   activeLanguageServer = child;
   child.once('close', () => { if (activeLanguageServer === child) activeLanguageServer = null; });
