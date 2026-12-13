@@ -22,3 +22,12 @@ Alguns computadores não têm memória suficiente para inferência local. Proved
 - O provedor recebe texto transcrito e pode tratá-lo conforme seus termos. Não usar para conteúdo sensível sem autorização adequada.
 - No Windows, DPAPI protege contra outras contas do computador, mas não contra processos executados como o mesmo usuário.
 - Não há catálogo automático de modelos; o usuário informa o identificador. Erros comuns são exibidos sem incluir chave ou corpo da transcrição.
+
+## Atualização de escopo — 2026-12-13
+
+A configuração agora inclui presets para OpenAI, Anthropic Messages, Gemini `generateContent`, DeepSeek, OpenRouter, Groq e OpenCode Console API, além de endpoint personalizado compatível com Chat Completions, Anthropic Messages ou Gemini. O OpenCode Console API usa `/inference/openai/v1/chat/completions` no preset; cada modelo pode exigir outra família de API e a pessoa deve consultar a documentação/lista de modelos do serviço.
+
+O endpoint personalizado é validado no processo principal: somente HTTPS na porta padrão, sem IP literal, resolução DNS apenas pública e sem redirecionamentos. A URL aparece no diálogo de consentimento. Credenciais continuam cifradas por `safeStorage` e o consentimento por tarefa continua obrigatório. Configurações remotas v1 existentes são migradas localmente.
+
+O preset OpenAI exige chave da API; assinatura ChatGPT Plus/Pro não inclui faturamento da API. Google recebe a chave em `x-goog-api-key`; Anthropic usa `x-api-key` e versão da API; APIs OpenAI compatíveis usam Bearer. Modelos, preços e cotas dependem da conta do provedor.
+Nota OpenCode: a API de inferência documenta famílias OpenAI, Anthropic e Gemini por modelo; o acesso aos modelos gratuitos depende das regras do serviço e pode ser restrito ao próprio cliente OpenCode. O aplicativo não garante que todo modelo listado no serviço possa ser usado externamente.

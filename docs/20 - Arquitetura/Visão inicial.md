@@ -46,7 +46,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Áudio e vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
 - ASR local: faster-whisper 1.2.1, via Python. O perfil NVIDIA usa CTranslate2, CUDA 12 e cuDNN 9; verificar a compatibilidade do runtime em cada instalação Windows.
 - LLM: runtime portable `llama.cpp` (sem instalação de Ollama) e modelo Gemma 4 E2B Q4, baixados somente após confirmação e validados por SHA-256. O pacote Windows Vulkan inclui backend GPU para drivers compatíveis, além de CPU. Limpeza e resumo executam no processo local, com contexto em blocos e outputs separados.
-- API remota opcional: endpoints fixos Groq/OpenRouter e modelo configurável pelo usuário; somente chat-completions, consentimento por tarefa antes de transmitir texto transcrito, chave cifrada com Electron `safeStorage`, sem fallback remoto silencioso. O endereço não é configurável, para restringir SSRF.
+- API remota opcional: presets OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Groq e OpenCode, mais endpoint customizado seguro; protocolo compatível selecionável, consentimento por tarefa, chave cifrada com Electron `safeStorage`, sem fallback remoto silencioso.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.
 
 ## Segurança
@@ -60,8 +60,12 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - O servidor do LLM escuta em porta efêmera de `127.0.0.1`, recebe chave aleatória efêmera e é encerrado depois do job; a transcrição permanece no processo principal e não é passada ao renderer.
 - O endpoint de health público do runtime local é usado apenas para detectar prontidão e não contém dados do usuário; requisições de geração usam a chave aleatória.
 - Renderer envia a configuração da API por IPC validado; main cifra credencial/configuração com safeStorage e guarda bytes cifrados em `userData`. A chave descriptografada existe apenas em memória no main durante a chamada.
-- Chamadas externas usam somente URLs HTTPS fixas para provedores permitidos, redirecionamentos são recusados e nenhum pedido é feito até o usuário escolher remoto e confirmar o job.
+- Chamadas externas usam presets HTTPS ou endpoint customizado validado contra DNS privado/IP local; redirecionamentos são recusados e nenhum pedido é feito até o usuário escolher remoto e confirmar o job.
 
 ## Observação
 
 Transcrição limpa, resumo e API remota precisam de validação funcional com usuário/modelo configurado. Capturas e DOCX completo continuam pendentes.
+
+## Presets remotos de IA (atualização 2026-12-13)
+
+A integração oferece OpenAI Chat Completions, Anthropic Messages, Google Gemini `generateContent`, DeepSeek, OpenRouter, Groq e OpenCode Console API. O preset OpenCode permite escolher Chat Completions, Anthropic Messages ou Gemini conforme a família de API do modelo. A URL customizada exige HTTPS, DNS público, porta padrão e recusa redirecionamentos; a resolução é validada e fixada à conexão para reduzir SSRF/DNS rebinding. A confirmação mostra o host de destino.

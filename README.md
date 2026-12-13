@@ -43,7 +43,7 @@ A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos d
 
 Na seção **IA para limpeza e resumo**, escolha Gemma local ou API remota. O padrão é **Gemma local**: o botão **Preparar modelo local** pede confirmação e baixa o runtime portable/motor e os pesos. A alternativa remota libera o uso sem GPU dedicada, mas precisa de internet, conta/chave do provedor e envia o texto transcrito somente depois da confirmação para cada tarefa.
 
-Esta versão aceita endpoints fixos de **Groq** ou **OpenRouter** e deixa o usuário informar o identificador do modelo disponível no provedor. A configuração inteira é cifrada com a API assíncrona `safeStorage` do Electron (DPAPI no Windows) em `userData`; a interface nunca recebe a chave de volta. O app não consegue garantir que um modelo esteja gratuito: modelos, cotas e cobrança dependem do provedor e da conta. Verifique o ID e os limites do plano antes de processar; não há fallback automático entre local e remoto.
+Esta versão aceita APIs de **OpenAI**, **Anthropic (Claude)**, **Google AI Studio (Gemini)**, **DeepSeek**, **OpenRouter**, **Groq** e **OpenCode Console API**, além de endpoint HTTPS personalizado compatível com Chat Completions, Anthropic Messages ou Gemini `generateContent`. Os modelos e IDs precisam estar habilitados na conta da pessoa. No OpenCode, o preset permite selecionar Chat Completions, Anthropic Messages ou Gemini conforme a família do modelo. Modelos gratuitos podem ser restritos ao próprio cliente OpenCode. A configuração é cifrada com a API assíncrona `safeStorage` do Electron (DPAPI no Windows) em `userData`; a interface nunca recebe a chave de volta. O endpoint personalizado rejeita HTTP, IPs literais, DNS que resolva para endereços privados e redirecionamentos. O app não garante modelos gratuitos: disponibilidade, cotas e cobranças dependem do provedor e da conta. A assinatura ChatGPT não inclui saldo da API OpenAI; o uso da API é faturado separadamente. Não há fallback automático entre local e remoto.
 
 Para cada tarefa remota, uma caixa de diálogo informa provedor, modelo e número de gravações. O envio contém apenas segmentos de texto transcrito e instruções de síntese; nomes/caminhos dos arquivos, áudio e vídeo permanecem locais. Leia os termos/privacidade do provedor escolhido, pois retenção e uso dos dados dependem dele.
 
@@ -68,7 +68,7 @@ O modelo de fala `small` já foi baixado neste computador para a pasta local de 
 - Fase 5: inferência Gemma local para transcrição limpa e resumo/pautas, processando trechos com timestamps.
 - Fase 6: minimização das variáveis de ambiente herdadas pelo runtime local.
 - Fase 7: instalação/verificação local do runtime portable Vulkan.
-- Fase 8: configuração opcional de Groq/OpenRouter, chave protegida por safeStorage e consentimento de envio por processamento; capturas e DOCX continuam pendentes.
+- Fase 8: configuração opcional de provedores remotos com chave protegida por safeStorage e consentimento por processamento; capturas e DOCX continuam pendentes.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 

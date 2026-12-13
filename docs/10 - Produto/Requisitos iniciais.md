@@ -25,7 +25,7 @@ Gerar materiais de estudo a partir de gravações locais, mantendo timestamps e 
 
 **Texto da interface:** o reconhecimento de fala usa um modelo de IA local. Isso não exige chave, não envia mídia e pode funcionar sem internet após os modelos necessários estarem instalados. Recursos de síntese e descrição visual precisam de modelo de linguagem/visão; a pessoa escolhe modelo local ou provedor externo.
 
-**Alternativa remota:** aceitar Groq e OpenRouter para limpeza/resumo em computadores sem recursos locais suficientes, com identificador de modelo informado pelo usuário. Exigir seleção e consentimento por tarefa; a transcrição em texto será enviada ao provedor, enquanto mídia e caminhos permanecem locais. Não habilitar fallback remoto automático. Guardar chaves com Electron `safeStorage`; nunca em `.env`. Não presumir que modelos/cotas são gratuitos; a pessoa deve verificar o provedor.
+**Alternativa remota:** aceitar OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq, OpenCode e endpoint compatível para limpeza/resumo em computadores sem recursos locais suficientes, com identificador de modelo informado pelo usuário. Exigir seleção e consentimento por tarefa; a transcrição em texto será enviada ao provedor, enquanto mídia e caminhos permanecem locais. Não habilitar fallback remoto automático. Guardar chaves com Electron `safeStorage`; nunca em `.env`. Não presumir que modelos/cotas são gratuitos; a pessoa deve verificar o provedor.
 
 ## Fidelidade e rastreabilidade
 
@@ -47,3 +47,7 @@ Transcrição em TXT/MD/SRT/VTT e documento final DOCX. A lista final depende da
 - Modelo local padrão para transcrição e resumo.
 - Política de retenção e configuração dos arquivos temporários.
 - Licença do projeto e pacote de distribuição.
+
+### Provedores remotos (atualização 2026-12-13)
+
+Presets disponíveis: OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq e OpenCode Console API; permitir também endpoint HTTPS compatível para ampliar opções. A UI informa que a chave da API OpenAI e seu faturamento são separados da assinatura ChatGPT. Exibir modelo/host e pedir consentimento em cada processamento remoto; apenas texto transcrito segue ao provedor. A chave fica no cofre do SO via `safeStorage`.

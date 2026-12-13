@@ -86,6 +86,7 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .remote-model-panel { margin-top: 10px; padding: 13px; border: 1px solid #e5ebf1; border-radius: 8px; background: #fafbfd; }
 .remote-model-panel[hidden] { display: none; }
 .remote-fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
+.remote-fields [hidden] { display: none; }
 .remote-fields input { height: 35px; padding: 0 9px; border: 1px solid #dce4ec; border-radius: 7px; color: #34495b; font-size: 11px; }
 .remote-key-field { grid-column: 1 / -1; }
 .remote-config-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 10px; }

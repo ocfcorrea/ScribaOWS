@@ -1,6 +1,9 @@
 ﻿const { app, BrowserWindow, dialog, ipcMain, protocol, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
+const dns = require('node:dns/promises');
+const https = require('node:https');
+const net = require('node:net');
 const { safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -35,8 +38,14 @@ const LOCAL_LLM = Object.freeze({
 });
 
 const REMOTE_PROVIDERS = Object.freeze({
-  groq: { name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions' },
-  openrouter: { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions' },
+  groq: { name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', protocol: 'chat' },
+  openrouter: { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', protocol: 'chat' },
+  openai: { name: 'OpenAI API (modelos ChatGPT)', endpoint: 'https://api.openai.com/v1/chat/completions', protocol: 'chat' },
+  anthropic: { name: 'Anthropic API (Claude)', endpoint: 'https://api.anthropic.com/v1/messages', protocol: 'anthropic' },
+  gemini: { name: 'Google AI Studio (Gemini)', endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', protocol: 'gemini' },
+  deepseek: { name: 'DeepSeek API', endpoint: 'https://api.deepseek.com/chat/completions', protocol: 'chat' },
+  opencode: { name: 'OpenCode Console API', endpoint: 'https://opencode.ai/inference/openai/v1/chat/completions', protocol: 'chat' },
+  custom: { name: 'Outro endpoint compatível', endpoint: '', protocol: 'chat' },
 });
 
 protocol.registerSchemesAsPrivileged([
@@ -157,6 +166,62 @@ function validateRemoteModel(model) {
   return typeof model === 'string' && /^[A-Za-z0-9._:/-]{1,160}$/.test(model);
 }
 
+function validateCustomEndpoint(raw) {
+  if (typeof raw !== 'string' || raw.length > 500) throw new Error('O endpoint personalizado excede o tamanho permitido.');
+  let url;
+  try { url = new URL(raw); } catch { throw new Error('Informe um endpoint HTTPS válido.'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.port && url.port !== '443') {
+    throw new Error('O endpoint personalizado deve usar HTTPS na porta padrão, sem credenciais, query ou fragmento.');
+  }
+  const hostname = url.hostname.toLowerCase();
+  if (!hostname.includes('.') || hostname.endsWith('.local') || hostname.endsWith('.internal') || net.isIP(hostname)) {
+    throw new Error('O endpoint deve usar um nome DNS público; endereços locais e IPs não são aceitos.');
+  }
+  return url.toString().replace(/\/$/, '');
+}
+
+function isPublicAddress(address) {
+  if (net.isIPv4(address)) {
+    const [a, b] = address.split('.').map(Number);
+    const c = Number(address.split('.')[2]);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 0) || (a === 192 && b === 0 && c === 2) || (a === 192 && b === 88 && c === 99) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) || (a === 203 && b === 0 && c === 113));
+  }
+  const normalized = address.toLowerCase();
+  return (normalized.startsWith('2') || normalized.startsWith('3')) && !normalized.startsWith('2001:db8:'); // Global Unicast 2000::/3, excluding documentation space.
+}
+
+function openCodeEndpoint(protocol) {
+  if (protocol === 'anthropic') return 'https://opencode.ai/inference/anthropic/v1/messages';
+  if (protocol === 'gemini') return 'https://opencode.ai/inference/google/v1beta/models';
+  return 'https://opencode.ai/inference/openai/v1/chat/completions';
+}
+
+async function postCustomEndpoint(rawEndpoint, headers, body) {
+  const url = new URL(validateCustomEndpoint(rawEndpoint));
+  const addresses = await dns.lookup(url.hostname, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
+    throw new Error('O endpoint personalizado resolve para endereço não público e foi bloqueado.');
+  }
+  const selected = addresses[0];
+  return new Promise((resolve, reject) => {
+    const request = https.request(url, {
+      method: 'POST', headers, timeout: 180000, maxHeaderSize: 16384, autoSelectFamily: false,
+      lookup: (_hostname, _options, callback) => callback(null, selected.address, selected.family),
+    }, (response) => {
+      if (response.statusCode >= 300 && response.statusCode < 400) {
+        response.resume(); reject(new Error('Redirecionamentos do endpoint personalizado são bloqueados.')); return;
+      }
+      let data = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => { data += chunk; if (data.length > 4 * 1024 * 1024) request.destroy(new Error('Resposta do provedor excedeu o limite permitido.')); });
+      response.on('end', () => resolve({ ok: response.statusCode >= 200 && response.statusCode < 300, status: response.statusCode, json: () => JSON.parse(data) }));
+    });
+    request.on('timeout', () => request.destroy(new Error('Tempo limite do endpoint remoto excedido.')));
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+
 async function requireSecureStorage() {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error('O cofre de credenciais do sistema não está disponível. A chave não será salva sem criptografia.');
@@ -178,7 +243,18 @@ async function readRemoteAiConfig() {
       await fs.rename(temporary, aiConfigPath);
     }
     const config = JSON.parse(decrypted.result);
-    if (config.version !== 1 || !Object.hasOwn(REMOTE_PROVIDERS, config.provider) || !validateRemoteModel(config.model) || typeof config.apiKey !== 'string' || !config.apiKey) return null;
+    if (![1, 2].includes(config.version) || !Object.hasOwn(REMOTE_PROVIDERS, config.provider) || !validateRemoteModel(config.model) || typeof config.apiKey !== 'string' || !config.apiKey) return null;
+    if (config.version === 1) {
+      config.version = 2;
+      config.protocol = REMOTE_PROVIDERS[config.provider].protocol;
+      config.endpoint = config.provider === 'opencode' ? openCodeEndpoint(config.protocol) : REMOTE_PROVIDERS[config.provider].endpoint;
+      const renewed = await safeStorage.encryptStringAsync(JSON.stringify(config));
+      await fs.writeFile(`${aiConfigPath}.migration`, renewed, { flag: 'w' });
+      await fs.rename(`${aiConfigPath}.migration`, aiConfigPath);
+    }
+    if (!['chat', 'anthropic', 'gemini'].includes(config.protocol)) return null;
+    if (config.provider === 'opencode') config.endpoint = openCodeEndpoint(config.protocol);
+    if (config.provider === 'custom') config.endpoint = validateCustomEndpoint(config.endpoint);
     return config;
   } catch {
     return null;
@@ -187,7 +263,7 @@ async function readRemoteAiConfig() {
 
 async function remoteAiStatus() {
   const config = await readRemoteAiConfig();
-  return config ? { configured: true, provider: config.provider, providerName: REMOTE_PROVIDERS[config.provider].name, model: config.model } : { configured: false };
+  return config ? { configured: true, provider: config.provider, providerName: REMOTE_PROVIDERS[config.provider].name, model: config.model, protocol: config.protocol, endpoint: config.provider === 'custom' ? config.endpoint : undefined } : { configured: false };
 }
 
 async function saveRemoteAiConfig(value) {
@@ -196,11 +272,16 @@ async function saveRemoteAiConfig(value) {
   if (!value || !Object.hasOwn(REMOTE_PROVIDERS, value.provider) || !validateRemoteModel(model)) {
     throw new Error('Selecione um provedor e informe um identificador de modelo válido.');
   }
+  const provider = REMOTE_PROVIDERS[value.provider];
+  const protocol = ['custom', 'opencode'].includes(value.provider) ? value.protocol : provider.protocol;
+  if (!['chat', 'anthropic', 'gemini'].includes(protocol)) throw new Error('Selecione um protocolo compatível.');
+  const endpoint = value.provider === 'custom' ? validateCustomEndpoint(value.endpoint) : value.provider === 'opencode' ? openCodeEndpoint(protocol) : provider.endpoint;
+  if (value.provider === 'gemini' && model.includes('/')) throw new Error('O nome do modelo Gemini não pode conter barra.');
   if (apiKey.length < 8 || apiKey.length > 512 || /[\r\n\0]/.test(apiKey)) {
     throw new Error('Informe uma chave válida (8 a 512 caracteres, sem quebras de linha).');
   }
   await requireSecureStorage();
-  const encoded = await safeStorage.encryptStringAsync(JSON.stringify({ version: 1, provider: value.provider, model, apiKey }));
+  const encoded = await safeStorage.encryptStringAsync(JSON.stringify({ version: 2, provider: value.provider, protocol, endpoint, model, apiKey }));
   const temporary = `${aiConfigPath}.${randomUUID()}.part`;
   try {
     await fs.writeFile(temporary, encoded, { flag: 'wx' });
@@ -541,26 +622,36 @@ async function queryLanguageModel(server, system, user, maxTokens = 1200) {
 
 async function queryRemoteLanguageModel(config, system, user, maxTokens = 1200) {
   const provider = REMOTE_PROVIDERS[config.provider];
-  const response = await fetch(provider.endpoint, {
-    method: 'POST',
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({
-      model: config.model,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      temperature: 0.1,
-      max_tokens: maxTokens,
-      stream: false,
-    }),
-    signal: AbortSignal.timeout(3 * 60 * 1000),
-  });
+  let endpoint = config.provider === 'custom' ? validateCustomEndpoint(config.endpoint) : config.provider === 'opencode' ? config.endpoint : provider.endpoint;
+  let headers = { 'Content-Type': 'application/json' };
+  let payload;
+  if (config.protocol === 'anthropic') {
+    headers['x-api-key'] = config.apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+    payload = { model: config.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] };
+  } else if (config.protocol === 'gemini') {
+    headers['x-goog-api-key'] = config.apiKey;
+    endpoint = `${endpoint}/${encodeURIComponent(config.model)}:generateContent`;
+    payload = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { maxOutputTokens: maxTokens, temperature: 0.1 } };
+  } else {
+    headers.Authorization = `Bearer ${config.apiKey}`;
+    payload = { model: config.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0.1, max_tokens: maxTokens, stream: false };
+  }
+  const body = JSON.stringify(payload);
+  const response = config.provider === 'custom'
+    ? await postCustomEndpoint(endpoint, headers, body)
+    : await fetch(endpoint, { method: 'POST', redirect: 'error', headers, body, signal: AbortSignal.timeout(3 * 60 * 1000) });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) throw new Error('O provedor recusou a chave ou o modelo configurado.');
     if (response.status === 429) throw new Error('O provedor aplicou limite de uso. Aguarde ou confira sua cota e cobrança.');
     throw new Error(`O provedor remoto respondeu com erro HTTP ${response.status}.`);
   }
   const result = await response.json();
-  const text = result?.choices?.[0]?.message?.content;
+  const text = config.protocol === 'anthropic'
+    ? result?.content?.filter((item) => item.type === 'text').map((item) => item.text).join('\n')
+    : config.protocol === 'gemini'
+      ? result?.candidates?.[0]?.content?.parts?.map((item) => item.text || '').join('')
+      : result?.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text.trim()) throw new Error('O provedor remoto não produziu texto.');
   return text.trim();
 }
@@ -675,7 +766,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
       cancelId: 1,
       title: 'Confirme o envio ao provedor de IA',
       message: `O texto transcrito de ${inputPaths.length} ${inputPaths.length === 1 ? 'gravação' : 'gravações'} será enviado a ${providerName} usando o modelo ${remoteConfig.model}.`,
-      detail: `O áudio, vídeo, nomes e caminhos dos arquivos permanecem no computador. Depois da transcrição local, os trechos de texto serão transmitidos ao provedor para ${options.mode === 'clean' ? 'revisão' : 'resumo e pautas'}. Gravações longas podem exigir várias chamadas. O provedor pode processar ou reter dados conforme seus termos e políticas; cotas e cobranças dependem da conta e do modelo. Esta confirmação vale apenas para este processamento.`,
+      detail: `O áudio, vídeo, nomes e caminhos dos arquivos permanecem no computador. Depois da transcrição local, os trechos de texto serão transmitidos ao provedor para ${options.mode === 'clean' ? 'revisão' : 'resumo e pautas'}. Gravações longas podem exigir várias chamadas. ${remoteConfig.provider === 'custom' ? `Destino: ${new URL(remoteConfig.endpoint).origin}.` : ''} O provedor pode processar ou reter dados conforme seus termos e políticas; cotas e cobranças dependem da conta e do modelo. Esta confirmação vale apenas para este processamento.`,
     });
     if (confirmation.response !== 0) {
       remoteConfig.apiKey = '';

@@ -188,6 +188,14 @@ for (const option of modeOptions) {
 
 for (const option of document.querySelectorAll('input[name="llm-backend"]')) option.addEventListener('change', updateLlmBackendPanels);
 
+function updateRemoteProviderFields() {
+  const provider = document.querySelector('#remote-provider').value;
+  const custom = provider === 'custom';
+  document.querySelector('#remote-endpoint-field').hidden = !custom;
+  document.querySelector('#remote-protocol-field').hidden = !custom && provider !== 'opencode';
+}
+document.querySelector('#remote-provider').addEventListener('change', updateRemoteProviderFields);
+
 document.querySelector('#save-remote-ai').addEventListener('click', async () => {
   const saveButton = document.querySelector('#save-remote-ai');
   const status = document.querySelector('#remote-ai-status');
@@ -198,6 +206,8 @@ document.querySelector('#save-remote-ai').addEventListener('click', async () => 
       provider: document.querySelector('#remote-provider').value,
       model: document.querySelector('#remote-model').value.trim(),
       apiKey: apiKeyInput.value,
+      endpoint: document.querySelector('#remote-endpoint').value.trim(),
+      protocol: document.querySelector('#remote-protocol').value,
     });
     apiKeyInput.value = '';
     remoteAiConfig = config;
@@ -348,6 +358,9 @@ window.localApp.getCapabilities().then((state) => {
   if (remoteAiConfig.configured) {
     document.querySelector('#remote-provider').value = remoteAiConfig.provider;
     document.querySelector('#remote-model').value = remoteAiConfig.model;
+    if (remoteAiConfig.endpoint) document.querySelector('#remote-endpoint').value = remoteAiConfig.endpoint;
+    if (remoteAiConfig.protocol) document.querySelector('#remote-protocol').value = remoteAiConfig.protocol;
+    updateRemoteProviderFields();
     document.querySelector('#remote-ai-status').textContent = `Configurado: ${remoteAiConfig.providerName}, modelo ${remoteAiConfig.model}. A chave está protegida pelo sistema.`;
     document.querySelector('#delete-remote-ai').hidden = false;
   }

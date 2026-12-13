@@ -72,7 +72,7 @@
           <span class="mode-text"><strong>Completo</strong><span>Relatório, transcrição com timestamps, imagens intercaladas e DOCX com sumário automático do Word.</span><em>Modelo de fala + linguagem; visão opcional para descrever slides</em></span>
         </label>
       </div>
-      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala roda localmente e não exige chave. Para limpeza e resumo, escolha Gemma local ou configure uma API remota Groq/OpenRouter. Na API remota, somente o texto transcrito é enviado após confirmação.</span></div>
+      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala roda localmente e não exige chave. Para limpeza e resumo, escolha Gemma local ou configure API OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API ou endpoint compatível. Na API remota, somente o texto transcrito é enviado após confirmação.</span></div>
     </section>
 
     <section class="card settings-card" aria-labelledby="settings-title">
@@ -100,11 +100,13 @@
       <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com 2 GB de VRAM, o modelo pode dividir o trabalho entre GPU e memória RAM/CPU, com desempenho menor; recomenda-se ao menos 8 GB de RAM. Gemma habilita limpeza e resumo locais; capturas e DOCX completo seguem em desenvolvimento.</p>
       <div id="remote-model-panel" class="remote-model-panel" hidden>
         <div class="remote-fields">
-          <label class="field"><span>Provedor compatível</span><select id="remote-provider"><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></label>
+          <label class="field"><span>Provedor de IA</span><select id="remote-provider"><option value="openai">OpenAI API (modelos ChatGPT)</option><option value="anthropic">Anthropic API (Claude)</option><option value="gemini">Google AI Studio (Gemini)</option><option value="deepseek">DeepSeek API</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="opencode">OpenCode Console API</option><option value="custom">Outro endpoint compatível</option></select></label>
+          <label id="remote-endpoint-field" class="field" hidden><span>URL HTTPS do endpoint completo</span><input id="remote-endpoint" type="url" maxlength="500" placeholder="https://api.exemplo.com/v1/chat/completions" autocomplete="off" spellcheck="false"></label>
+          <label id="remote-protocol-field" class="field" hidden><span>Formato da API</span><select id="remote-protocol"><option value="chat">OpenAI Chat Completions</option><option value="anthropic">Anthropic Messages</option><option value="gemini">Gemini generateContent</option></select></label>
           <label class="field"><span>Identificador do modelo no provedor</span><input id="remote-model" type="text" maxlength="160" placeholder="Consulte os modelos disponíveis no provedor" autocomplete="off"></label>
           <label class="field remote-key-field"><span>Chave de API</span><input id="remote-api-key" type="password" maxlength="512" autocomplete="new-password" spellcheck="false" placeholder="Cole a chave aqui; não será exibida novamente"></label>
         </div>
-        <p class="remote-privacy-note">Informe o ID exato de um modelo disponível na sua conta. No OpenRouter, escolha o sufixo <code>:free</code> se quiser limitar-se a modelos listados como gratuitos; a disponibilidade e as cotas variam.</p>
+        <p id="remote-provider-note" class="remote-privacy-note">Informe o ID do modelo e uma chave emitida pelo provedor. ChatGPT Plus/Pro não inclui chave nem créditos da API OpenAI: a API é cobrada separadamente. No OpenCode, selecione o formato de API exigido pelo modelo; modelos gratuitos podem estar disponíveis apenas dentro do próprio OpenCode. Confira preços, limites e disponibilidade na sua conta.</p>
         <div class="remote-config-actions"><button id="save-remote-ai" class="button button-small" type="button">Salvar configuração protegida</button><button id="delete-remote-ai" class="button button-small" type="button" hidden>Remover configuração</button><span id="remote-ai-status" aria-live="polite">Nenhum provedor configurado.</span></div>
         <p class="remote-privacy-note">A chave é criptografada pelo cofre do sistema via Electron safeStorage/DPAPI e nunca vai para .env ou logs. A cada processamento remoto, o app pedirá confirmação: somente o texto transcrito será enviado, nunca o áudio ou vídeo. Cotas, privacidade e possível cobrança dependem do provedor/modelo; verifique se escolheu uma opção gratuita.</p>
       </div>
