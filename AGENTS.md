@@ -23,7 +23,7 @@ Estas regras se aplicam a qualquer agente de IA que leia ou altere este reposit�
 
 - Nunca peça que a pessoa cole uma chave em issue, chat, terminal registrado ou arquivo versionado.
 - Não salve tokens em código, README, logs, arquivos de exemplo reais ou histórico Git.
-- Para tokens numa futura integração de IA, prefira `safeStorage` do Electron/DPAPI no Windows e mantenha o valor descriptografado apenas em memória durante a chamada. Verifique `safeStorage.isEncryptionAvailable()` antes de persistir. Não crie `.env` para guardar segredos.
+- Para tokens numa futura integração de IA, prefira `safeStorage` assíncrono do Electron/DPAPI no Windows e mantenha o valor descriptografado apenas em memória durante a chamada. Verifique `safeStorage.isAsyncEncryptionAvailable()` e use `encryptStringAsync()`/`decryptStringAsync()` antes de persistir. Não crie `.env` para guardar segredos.
 - Não imprima variáveis de ambiente ou arquivos de configuração que possam conter segredos.
 
 ## Dependências e modelos
