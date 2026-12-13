@@ -4,7 +4,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
-app.setName('Transcrição Local');
+app.setName('Transcricao Local');
+app.setPath('userData', path.join(app.getPath('appData'), 'Transcricao Local'));
 const trustedOrigin = 'app://ui';
 const rendererRoot = path.join(__dirname, 'src', 'renderer');
 const workerPath = path.join(__dirname, 'worker', 'transcribe.py');

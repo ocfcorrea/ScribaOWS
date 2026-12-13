@@ -36,9 +36,9 @@ Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
 .\scripts\setup-local.ps1 -EnableNvidia
 ```
 
-A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o motor local requer suporte CUDA 12/cuDNN 9 e driver compatível. Sem CUDA, selecione Automático ou CPU.
+A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o perfil GPU instala cuBLAS, CUDA Runtime 12 e cuDNN 9 no ambiente isolado; o worker adiciona as DLLs apenas ao processo local. Sem CUDA compatível, selecione Automático ou CPU. O PyAV está fixado em 18.1.0 para manter compatibilidade com faster-whisper 1.2.1.
 
-A implementação atual executa transcrição separada para cada arquivo selecionado e grava TXT com timestamps na pasta escolhida. O protótipo ainda não gera resumos, capturas nem DOCX; o botão de processamento fica desabilitado quando esses modos estão selecionados.
+O modelo `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A implementação atual executa transcrição separada para cada arquivo selecionado e grava TXT com timestamps na pasta escolhida. O protótipo ainda não gera resumos, capturas nem DOCX; o botão de processamento fica desabilitado quando esses modos estão selecionados. O worker foi verificado com fala sintética em português na RTX 3070; a qualidade em gravações reais ainda precisa de avaliação.
 
 ## Estado do projeto
 
@@ -53,6 +53,10 @@ Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para naveg
 Leia [AGENTS.md](AGENTS.md) antes de alterar o repositório. Ele contém regras obrigatórias para agentes de IA, incluindo a proibição de fazer `git push`.
 
 Não coloque gravações, transcrições reais, chaves, tokens ou dados pessoais no Git. Consulte [`.gitignore`](.gitignore).
+
+Tokens de provedores ainda não são solicitados nesta versão. Quando a integração de linguagem for implementada, o armazenamento será criptografado com o mecanismo seguro do Windows via Electron; .env não será usado como cofre, pois armazena texto puro.
+
+O worker de transcrição foi verificado com fala sintética em português na RTX 3070. A qualidade em gravações reais ainda requer avaliação.
 
 ## Licença
 

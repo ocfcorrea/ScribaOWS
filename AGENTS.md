@@ -1,4 +1,4 @@
-﻿# Regras de IA e desenvolvimento seguro
+# Regras de IA e desenvolvimento seguro
 
 Estas regras se aplicam a qualquer agente de IA que leia ou altere este repositório.
 
@@ -23,7 +23,7 @@ Estas regras se aplicam a qualquer agente de IA que leia ou altere este reposit�
 
 - Nunca peça que a pessoa cole uma chave em issue, chat, terminal registrado ou arquivo versionado.
 - Não salve tokens em código, README, logs, arquivos de exemplo reais ou histórico Git.
-- Prefira o armazenamento seguro do sistema operacional. Se uma configuração temporária em arquivo for inevitável, mantenha-a fora do repositório e ignore-a no Git.
+- Para tokens numa futura integração de IA, prefira `safeStorage` do Electron/DPAPI no Windows e mantenha o valor descriptografado apenas em memória durante a chamada. Verifique `safeStorage.isEncryptionAvailable()` antes de persistir. Não crie `.env` para guardar segredos.
 - Não imprima variáveis de ambiente ou arquivos de configuração que possam conter segredos.
 
 ## Dependências e modelos

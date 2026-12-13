@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
+_DLL_HANDLES: list[Any] = []
 
 
 def emit(kind: str, **data: Any) -> None:
@@ -21,10 +22,14 @@ def register_nvidia_dll_directories() -> None:
     if os.name != "nt":
         return
     site_packages = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
-    for component in ("cublas", "cudnn"):
+    search_paths = []
+    for component in ("cublas", "cudnn", "cuda_runtime", "cuda_nvrtc"):
         dll_dir = site_packages / component / "bin"
         if dll_dir.is_dir():
-            os.add_dll_directory(str(dll_dir))
+            _DLL_HANDLES.append(os.add_dll_directory(str(dll_dir)))
+            search_paths.append(str(dll_dir))
+    if search_paths:
+        os.environ["PATH"] = os.pathsep.join(search_paths + [os.environ.get("PATH", "")])
 
 
 def get_cuda_device_count() -> int:

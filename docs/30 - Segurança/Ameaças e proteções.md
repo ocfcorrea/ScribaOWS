@@ -1,4 +1,4 @@
-﻿# Ameaças e proteções
+# Ameaças e proteções
 
 ## Dados que exigem cuidado
 
@@ -12,7 +12,7 @@
 | --- | --- |
 | Gravação adicionada por engano ao Git | `.gitignore` amplo; revisar `git status` e diff antes de cada commit; stage explícito |
 | Mídia enviada a serviço externo sem consentimento | Processamento local padrão; confirmação clara e indicação do conteúdo transmitido |
-| Chave de API vazada | Cofre do sistema operacional; nunca logar; ignorar `.env`; mascarar campos |
+| Chave de API vazada | Criptografar com `safeStorage`/DPAPI; nunca logar; não usar `.env` como cofre; mascarar campos |
 | Arquivo malicioso ou formato inesperado | Limitar formatos, invocar ferramentas com argumentos separados, validar caminhos e limites |
 | Path traversal por UI/API local | Canonicalizar caminhos; restringir operações à seleção do usuário e diretórios de saída permitidos |
 | Acesso de outro dispositivo na rede | Bind apenas a `127.0.0.1`; proteção CSRF/origin em endpoints locais |
