@@ -1,0 +1,18 @@
+﻿# Índice do projeto
+
+Notas do cofre Obsidian para o projeto **Transcrição Local**.
+
+## Produto
+
+- [[10 - Produto/Requisitos iniciais|Requisitos iniciais]]
+
+## Arquitetura e segurança
+
+- [[20 - Arquitetura/Visão inicial|Visão de arquitetura inicial]]
+- [[30 - Segurança/Ameaças e proteções|Ameaças e proteções]]
+- [[40 - Decisões/ADR-0001 - Processamento local|ADR-0001 — processamento local]]
+
+## Histórico
+
+- [[90 - Diário/2026-12-13|Diário de desenvolvimento — 2026-12-13]]
+

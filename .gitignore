@@ -1,0 +1,66 @@
+﻿# Dados e artefatos locais
+
+# Segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Dependências e caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.cache/
+.cache-*/
+
+# Dados do usuário, mídia e resultados
+.local-data/
+user-data/
+work-data/
+models/
+model-cache/
+outputs/
+output/
+artifacts/
+temp/
+tmp/
+*.mp4
+*.m4v
+*.mov
+*.mkv
+*.avi
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.opus
+*.wma
+*.srt
+*.vtt
+*.docx
+*.pdf
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs, temporários e arquivos do sistema
+*.log
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Estado privado do Obsidian; notas Markdown continuam versionadas
+docs/.obsidian/workspace.json
+docs/.obsidian/workspace-mobile.json
+docs/.obsidian/cache/
