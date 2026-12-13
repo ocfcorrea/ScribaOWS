@@ -79,6 +79,18 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .llm-setup-copy strong { color: #34495b; font-size: 11px; }
 .llm-setup-copy span, .llm-hardware-note { color: #748291; font-size: 10px; line-height: 1.45; }
 .llm-hardware-note { margin: 7px 0 0; }
+.llm-backend-select { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid #e5ebf1; border-radius: 8px; }
+.llm-backend-select legend { padding: 0 5px; color: #415465; font-size: 10px; font-weight: 700; }
+.llm-backend-select label { display: inline-flex; align-items: center; gap: 6px; color: #536575; font-size: 10px; }
+.llm-backend-select input { accent-color: var(--blue); }
+.remote-model-panel { margin-top: 10px; padding: 13px; border: 1px solid #e5ebf1; border-radius: 8px; background: #fafbfd; }
+.remote-model-panel[hidden] { display: none; }
+.remote-fields { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; }
+.remote-fields input { height: 35px; padding: 0 9px; border: 1px solid #dce4ec; border-radius: 7px; color: #34495b; font-size: 11px; }
+.remote-key-field { grid-column: 1 / -1; }
+.remote-config-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 10px; }
+.remote-config-actions span { color: #627383; font-size: 10px; }
+.remote-privacy-note { margin: 10px 0 0; color: #748291; font-size: 10px; line-height: 1.5; }
 .progress-panel { margin: -3px 0 14px; padding: 15px 18px; border: 1px solid #cddff2; border-radius: 9px; background: #f6f9fd; }
 .progress-panel[hidden] { display: none; }
 .progress-copy { display: flex; flex-direction: column; gap: 5px; }

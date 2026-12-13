@@ -39,7 +39,15 @@ Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
 
 A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o perfil GPU instala cuBLAS, CUDA Runtime 12 e cuDNN 9 no ambiente isolado; o worker adiciona as DLLs apenas ao processo local. Sem CUDA compatível, selecione Automático ou CPU. O PyAV está fixado em 18.1.0 para manter compatibilidade com faster-whisper 1.2.1.
 
-### Modelo de linguagem local (preparação experimental)
+### Escolha do modelo de linguagem
+
+Na seção **IA para limpeza e resumo**, escolha Gemma local ou API remota. O padrão é **Gemma local**: o botão **Preparar modelo local** pede confirmação e baixa o runtime portable/motor e os pesos. A alternativa remota libera o uso sem GPU dedicada, mas precisa de internet, conta/chave do provedor e envia o texto transcrito somente depois da confirmação para cada tarefa.
+
+Esta versão aceita endpoints fixos de **Groq** ou **OpenRouter** e deixa o usuário informar o identificador do modelo disponível no provedor. A configuração inteira é cifrada com a API assíncrona `safeStorage` do Electron (DPAPI no Windows) em `userData`; a interface nunca recebe a chave de volta. O app não consegue garantir que um modelo esteja gratuito: modelos, cotas e cobrança dependem do provedor e da conta. Verifique o ID e os limites do plano antes de processar; não há fallback automático entre local e remoto.
+
+Para cada tarefa remota, uma caixa de diálogo informa provedor, modelo e número de gravações. O envio contém apenas segmentos de texto transcrito e instruções de síntese; nomes/caminhos dos arquivos, áudio e vídeo permanecem locais. Leia os termos/privacidade do provedor escolhido, pois retenção e uso dos dados dependem dele.
+
+### Modelo de linguagem local
 
 Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. Com os modelos instalados, limpeza e resumo locais ficam disponíveis; capturas e DOCX ainda estão em desenvolvimento.
 
@@ -47,7 +55,7 @@ O instalador fixa o release `b13144` do `llama.cpp` e valida SHA-256 do pacote e
 
 Ao gerar limpeza ou resumo, o aplicativo inicia um processo local protegido por chave aleatória, ligado somente a `127.0.0.1`, e o encerra ao final do job. O processo recebe um ambiente de sistema reduzido, sem herdar variáveis arbitrárias que possam conter tokens.
 
-O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. Não use gravações sensíveis com qualquer API remota sem consentir explicitamente com o envio do texto/transcrição. Groq e modelos gratuitos via OpenRouter são candidatos a uma integração remota futura, com cotas que variam; essa opção não está habilitada nesta versão.
+O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. A integração remota atual limita-se aos provedores mencionados e a modelos compatíveis com chat completions. Ela requer opt-in e aviso por tarefa; opções gratuitas podem ter cotas variáveis e não são garantidas.
 
 O modelo de fala `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A transcrição cria TXT por arquivo com timestamps. Com o Gemma local instalado, os modos **Transcrição limpa** e **Resumo e pautas** também executam localmente e criam TXT/Markdown correspondentes. Capturas da apresentação e DOCX completo ainda não estão implementados. A integração do LLM ainda precisa de validação ponta a ponta com o modelo baixado; não processe conteúdo sensível sem revisar as saídas geradas automaticamente.
 
@@ -57,7 +65,10 @@ O modelo de fala `small` já foi baixado neste computador para a pasta local de 
 - Fase 2: protótipo Electron da interface e seleção local de caminhos.
 - Fase 3: integração do motor local faster-whisper, configuração de GPU e saída TXT.
 - Fase 4: preparação opcional de runtime portable Vulkan e Gemma 4 local, com confirmação e verificação SHA-256.
-- Fase 5: inferência Gemma local para transcrição limpa e resumo/pautas, processando trechos com timestamps; API remota, capturas e DOCX continuam pendentes.
+- Fase 5: inferência Gemma local para transcrição limpa e resumo/pautas, processando trechos com timestamps.
+- Fase 6: minimização das variáveis de ambiente herdadas pelo runtime local.
+- Fase 7: instalação/verificação local do runtime portable Vulkan.
+- Fase 8: configuração opcional de Groq/OpenRouter, chave protegida por safeStorage e consentimento de envio por processamento; capturas e DOCX continuam pendentes.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 
@@ -67,7 +78,7 @@ Leia [AGENTS.md](AGENTS.md) antes de alterar o repositório. Ele contém regras 
 
 Não coloque gravações, transcrições reais, chaves, tokens ou dados pessoais no Git. Consulte [`.gitignore`](.gitignore).
 
-Tokens de provedores ainda não são solicitados nesta versão. O modelo local não precisa de token. Uma futura API remota deve ser opt-in, declarar o envio de transcrição/texto e usar armazenamento seguro do Windows via Electron; .env não será usado como cofre, pois armazena texto puro.
+O Gemma local não precisa de token. As chaves remotas são opcionais e cifradas pelo `safeStorage` assíncrono do Electron; no Windows, DPAPI as protege de outros usuários da máquina, não de outros processos executados como a mesma conta. Nenhuma chave é enviada ao renderer depois de salva; `.env` não é usado como cofre.
 
 O worker de transcrição foi verificado com fala sintética em português na RTX 3070. A qualidade em gravações reais ainda requer avaliação.
 

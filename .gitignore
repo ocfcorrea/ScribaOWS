@@ -9,6 +9,7 @@
 *.p12
 *.pfx
 secrets/
+remote-ai-config.enc
 
 # Dependências e caches
 node_modules/

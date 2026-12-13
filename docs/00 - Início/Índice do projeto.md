@@ -12,6 +12,7 @@ Notas do cofre Obsidian para o projeto **Transcrição Local**.
 - [[30 - Segurança/Ameaças e proteções|Ameaças e proteções]]
 - [[40 - Decisões/ADR-0001 - Processamento local|ADR-0001 — processamento local]]
 - [[40 - Decisões/ADR-0004 - Modelo local portable|ADR-0004 — runtime de linguagem portable]]
+- [[40 - Decisões/ADR-0005 - API remota opcional|ADR-0005 — API remota opt-in]]
 
 ## Histórico
 

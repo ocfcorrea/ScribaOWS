@@ -7,12 +7,15 @@ const outputName = document.querySelector('#output-name');
 const startButton = document.querySelector('#start-process');
 const progressPanel = document.querySelector('#progress-panel');
 const installLlmButton = document.querySelector('#install-llm');
+const localModelPanel = document.querySelector('.llm-setup');
+const remoteModelPanel = document.querySelector('#remote-model-panel');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
 let outputSelected = false;
 let isRunning = false;
 let capabilities = { transcriptionReady: false, cudaAvailable: false };
 let llmInstalling = false;
 let llmReady = false;
+let remoteAiConfig = { configured: false };
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -27,13 +30,25 @@ function selectedMode() {
   return document.querySelector('input[name="mode"]:checked')?.value || 'transcript';
 }
 
+function selectedLlmBackend() {
+  return document.querySelector('input[name="llm-backend"]:checked')?.value || 'local';
+}
+
+function updateLlmBackendPanels() {
+  const remote = selectedLlmBackend() === 'remote';
+  localModelPanel.hidden = remote;
+  remoteModelPanel.hidden = !remote;
+  updateAction();
+}
+
 function updateAction() {
   const title = document.querySelector('#ready-title');
   const description = document.querySelector('#ready-description');
   const mode = selectedMode();
   const llmMode = mode === 'clean' || mode === 'summary';
+  const selectedLlmReady = selectedLlmBackend() === 'remote' ? remoteAiConfig.configured : capabilities.localLlm?.ready;
   const gpuUnavailable = document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
-  const canStart = ['transcript', 'clean', 'summary'].includes(mode) && capabilities.transcriptionReady && (!llmMode || capabilities.localLlm?.ready) && files.size > 0 && outputSelected && !isRunning && !llmInstalling && !gpuUnavailable;
+  const canStart = ['transcript', 'clean', 'summary'].includes(mode) && capabilities.transcriptionReady && (!llmMode || selectedLlmReady) && files.size > 0 && outputSelected && !isRunning && !llmInstalling && !gpuUnavailable;
   startButton.disabled = !canStart;
   if (isRunning) return;
   if (!['transcript', 'clean', 'summary'].includes(mode)) {
@@ -42,7 +57,10 @@ function updateAction() {
   } else if (!capabilities.transcriptionReady) {
     title.textContent = 'Configure o mecanismo local de fala';
     description.textContent = 'Execute .\\scripts\\setup-local.ps1 para instalar a transcrição local. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
-  } else if (llmMode && !capabilities.localLlm?.ready) {
+  } else if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'remote') {
+    title.textContent = 'Configure o provedor remoto';
+    description.textContent = 'Escolha o provedor, informe o identificador do modelo e salve a chave de API protegida no painel de recursos.';
+  } else if (llmMode && !selectedLlmReady) {
     title.textContent = 'Prepare o modelo de linguagem local';
     description.textContent = 'Baixe Gemma 4 E2B Q4 no painel de recursos. O download requer cerca de 3,4 GB e não precisa de chave de API.';
   } else if (gpuUnavailable) {
@@ -53,7 +71,11 @@ function updateAction() {
     description.textContent = 'Os arquivos serão lidos localmente e uma transcrição separada será criada para cada gravação selecionada.';
   } else {
     title.textContent = mode === 'clean' ? 'Pronto para transcrever e limpar' : mode === 'summary' ? 'Pronto para transcrever e resumir' : 'Pronto para transcrever';
-    description.textContent = capabilities.cudaAvailable ? 'A GPU NVIDIA está disponível para o reconhecimento de fala. O Gemma usa Vulkan automaticamente ou CPU, conforme a opção selecionada.' : 'O mecanismo está pronto. A fala usará CPU; o Gemma usará Vulkan se disponível ou CPU.';
+    if (llmMode && selectedLlmBackend() === 'remote') {
+      description.textContent = `A fala será transcrita localmente; somente o texto seguirá para ${remoteAiConfig.providerName} após confirmação.`;
+    } else {
+      description.textContent = capabilities.cudaAvailable ? 'A GPU NVIDIA está disponível para o reconhecimento de fala. O Gemma usa Vulkan automaticamente ou CPU, conforme a opção selecionada.' : 'O mecanismo está pronto. A fala usará CPU; o Gemma usará Vulkan se disponível ou CPU.';
+    }
   }
 }
 
@@ -164,6 +186,47 @@ for (const option of modeOptions) {
   });
 }
 
+for (const option of document.querySelectorAll('input[name="llm-backend"]')) option.addEventListener('change', updateLlmBackendPanels);
+
+document.querySelector('#save-remote-ai').addEventListener('click', async () => {
+  const saveButton = document.querySelector('#save-remote-ai');
+  const status = document.querySelector('#remote-ai-status');
+  const apiKeyInput = document.querySelector('#remote-api-key');
+  saveButton.disabled = true;
+  try {
+    const config = await window.localApp.saveRemoteAiConfig({
+      provider: document.querySelector('#remote-provider').value,
+      model: document.querySelector('#remote-model').value.trim(),
+      apiKey: apiKeyInput.value,
+    });
+    apiKeyInput.value = '';
+    remoteAiConfig = config;
+    status.textContent = `Configurado: ${config.providerName}, modelo ${config.model}. A chave foi protegida pelo sistema.`;
+    document.querySelector('#delete-remote-ai').hidden = false;
+    updateAction();
+  } catch (error) {
+    status.textContent = error.message || 'Não foi possível proteger a configuração.';
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+document.querySelector('#delete-remote-ai').addEventListener('click', async () => {
+  const status = document.querySelector('#remote-ai-status');
+  const deleteButton = document.querySelector('#delete-remote-ai');
+  deleteButton.disabled = true;
+  try {
+    remoteAiConfig = await window.localApp.deleteRemoteAiConfig();
+    status.textContent = 'Configuração remota removida.';
+    deleteButton.hidden = true;
+    updateAction();
+  } catch (error) {
+    status.textContent = error.message || 'Não foi possível remover a configuração.';
+  } finally {
+    deleteButton.disabled = false;
+  }
+});
+
 document.querySelector('#join-timeline').disabled = true;
 document.querySelector('#device').addEventListener('change', updateAction);
 
@@ -259,12 +322,13 @@ startButton.addEventListener('click', async () => {
     const result = await window.localApp.startTranscription({
       ids: [...files.keys()],
       mode: selectedMode(),
+      llmBackend: selectedLlmBackend(),
       device: document.querySelector('#device').value,
       model: document.querySelector('#model').value,
       language: document.querySelector('#language').value,
       llmDevice: document.querySelector('#llm-device').value,
     });
-    if (result?.canceled) document.querySelector('#progress-message').textContent = 'Download do modelo cancelado. Nenhum arquivo de mídia foi processado.';
+    if (result?.canceled) document.querySelector('#progress-message').textContent = 'Operação cancelada. Nenhum texto foi enviado ao provedor remoto.';
   } catch (error) {
     document.querySelector('#progress-message').textContent = error.message || 'O processamento foi interrompido.';
   } finally {
@@ -280,9 +344,18 @@ startButton.addEventListener('click', async () => {
 
 window.localApp.getCapabilities().then((state) => {
   capabilities = state;
+  remoteAiConfig = state.remoteAi || { configured: false };
+  if (remoteAiConfig.configured) {
+    document.querySelector('#remote-provider').value = remoteAiConfig.provider;
+    document.querySelector('#remote-model').value = remoteAiConfig.model;
+    document.querySelector('#remote-ai-status').textContent = `Configurado: ${remoteAiConfig.providerName}, modelo ${remoteAiConfig.model}. A chave está protegida pelo sistema.`;
+    document.querySelector('#delete-remote-ai').hidden = false;
+  }
   showLanguageModelState(state.localLlm);
   if (!state.transcriptionReady) {
-    document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala usa um modelo de IA local, sem chave ou envio do áudio. Para habilitar a transcrição, instale o mecanismo com o comando indicado abaixo. Os modelos de fala são baixados somente após confirmação e ficam no computador.</span>';
+    document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala roda localmente e não exige chave. Instale o mecanismo com o comando indicado abaixo. Se escolher API remota para limpeza/resumo, somente o texto transcrito é enviado após confirmação.</span>';
   }
   updateAction();
 }).catch(() => updateAction());
+
+updateLlmBackendPanels();

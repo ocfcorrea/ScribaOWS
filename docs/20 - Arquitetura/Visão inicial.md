@@ -13,7 +13,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Renderer não possui conexão de rede; a CSP bloqueia conexões e conteúdo remoto.
 - Motor local faster-whisper, modo de transcrição e TXT com timestamps estão implementados. O uso exige instalar o ambiente pelo script local.
 - Modelos baixam apenas após confirmação e ficam em diretório de dados do aplicativo; não se enviam mídias.
-- Sumário, limpeza por LLM, captura de slides e DOCX ainda não estão integrados.
+- Transcrição limpa e resumo/pautas rodam com Gemma local ou API remota configurada; consentimento obrigatório por job remoto. Captura de slides e DOCX ainda não estão integrados.
 
 ## Pipeline atual de transcrição
 
@@ -24,7 +24,15 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 5. O worker processa arquivos sequencialmente, emite progresso sem texto transcrito e cria um TXT independente por entrada.
 6. O modo automático tenta CUDA e recorre a CPU se o acelerador falhar.
 
-## Pipeline planejado
+## Pipeline atual de limpeza/resumo
+
+1. O modo limpo ou resumo começa pela transcrição local do áudio.
+2. O usuário escolhe Gemma local ou API remota previamente configurada.
+3. No modo local, o Python encerra para liberar VRAM; Node inicia `llama-server` em loopback e envia trechos de texto via API local.
+4. No modo remoto, um diálogo nativo pede autorização por tarefa; Node envia apenas os trechos de texto e prompts a um endpoint HTTPS fixo Groq/OpenRouter.
+5. A análise é gravada em TXT/Markdown na pasta de saída. Transcrição e caminhos não passam pelo renderer.
+
+## Pipeline planejado — captura e documento completo
 
 1. Extrair áudio e quadros com ferramenta local.
 2. Detectar mudanças de slide e eliminar capturas duplicadas por análise local.
@@ -38,7 +46,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Áudio e vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
 - ASR local: faster-whisper 1.2.1, via Python. O perfil NVIDIA usa CTranslate2, CUDA 12 e cuDNN 9; verificar a compatibilidade do runtime em cada instalação Windows.
 - LLM: runtime portable `llama.cpp` (sem instalação de Ollama) e modelo Gemma 4 E2B Q4, baixados somente após confirmação e validados por SHA-256. O pacote Windows Vulkan inclui backend GPU para drivers compatíveis, além de CPU. Limpeza e resumo executam no processo local, com contexto em blocos e outputs separados.
-- API remota futura: adaptador opcional para provedores compatíveis; consentimento explícito antes de transmitir transcrição, token criptografado com Electron `safeStorage`, sem fallback remoto silencioso.
+- API remota opcional: endpoints fixos Groq/OpenRouter e modelo configurável pelo usuário; somente chat-completions, consentimento por tarefa antes de transmitir texto transcrito, chave cifrada com Electron `safeStorage`, sem fallback remoto silencioso. O endereço não é configurável, para restringir SSRF.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.
 
 ## Segurança
@@ -51,7 +59,9 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Downloads de runtime/pesos usam URLs e hashes fixos nesta fase, arquivos temporários `.part`, limite de bytes e validação de caminhos do ZIP antes de extrair. Os binários permanecem em `userData`, fora do Git.
 - O servidor do LLM escuta em porta efêmera de `127.0.0.1`, recebe chave aleatória efêmera e é encerrado depois do job; a transcrição permanece no processo principal e não é passada ao renderer.
 - O endpoint de health público do runtime local é usado apenas para detectar prontidão e não contém dados do usuário; requisições de geração usam a chave aleatória.
+- Renderer envia a configuração da API por IPC validado; main cifra credencial/configuração com safeStorage e guarda bytes cifrados em `userData`. A chave descriptografada existe apenas em memória no main durante a chamada.
+- Chamadas externas usam somente URLs HTTPS fixas para provedores permitidos, redirecionamentos são recusados e nenhum pedido é feito até o usuário escolher remoto e confirmar o job.
 
 ## Observação
 
-A transcrição está implementada, mas ainda não foi executada contra uma gravação de referência nesta fase. Outras saídas continuam pendentes.
+Transcrição limpa, resumo e API remota precisam de validação funcional com usuário/modelo configurado. Capturas e DOCX completo continuam pendentes.
