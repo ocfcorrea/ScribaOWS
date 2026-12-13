@@ -31,16 +31,20 @@ function updateAction() {
   const title = document.querySelector('#ready-title');
   const description = document.querySelector('#ready-description');
   const mode = selectedMode();
+  const llmMode = mode === 'clean' || mode === 'summary';
   const gpuUnavailable = document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
-  const canStart = mode === 'transcript' && capabilities.transcriptionReady && files.size > 0 && outputSelected && !isRunning && !gpuUnavailable;
+  const canStart = ['transcript', 'clean', 'summary'].includes(mode) && capabilities.transcriptionReady && (!llmMode || capabilities.localLlm?.ready) && files.size > 0 && outputSelected && !isRunning && !llmInstalling && !gpuUnavailable;
   startButton.disabled = !canStart;
   if (isRunning) return;
-  if (mode !== 'transcript') {
+  if (!['transcript', 'clean', 'summary'].includes(mode)) {
     title.textContent = 'Este modo está em desenvolvimento';
-    description.textContent = 'Nesta versão, o mecanismo local gera apenas transcrições. Os demais modos serão habilitados quando seus componentes estiverem prontos.';
+    description.textContent = 'Capturas da apresentação e documento completo ainda estão em desenvolvimento.';
   } else if (!capabilities.transcriptionReady) {
-    title.textContent = 'Configure o mecanismo local';
+    title.textContent = 'Configure o mecanismo local de fala';
     description.textContent = 'Execute .\\scripts\\setup-local.ps1 para instalar a transcrição local. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
+  } else if (llmMode && !capabilities.localLlm?.ready) {
+    title.textContent = 'Prepare o modelo de linguagem local';
+    description.textContent = 'Baixe Gemma 4 E2B Q4 no painel de recursos. O download requer cerca de 3,4 GB e não precisa de chave de API.';
   } else if (gpuUnavailable) {
     title.textContent = 'CUDA não está disponível';
     description.textContent = 'Instale os componentes NVIDIA opcionais ou selecione Automático para permitir o fallback local em CPU.';
@@ -48,8 +52,8 @@ function updateAction() {
     title.textContent = 'Selecione arquivos e a pasta de saída';
     description.textContent = 'Os arquivos serão lidos localmente e uma transcrição separada será criada para cada gravação selecionada.';
   } else {
-    title.textContent = 'Pronto para transcrever';
-    description.textContent = capabilities.cudaAvailable ? 'A GPU NVIDIA está disponível; Automático pode usá-la e recorrer à CPU se necessário.' : 'O mecanismo está pronto. Automático usará CPU porque CUDA não está disponível.';
+    title.textContent = mode === 'clean' ? 'Pronto para transcrever e limpar' : mode === 'summary' ? 'Pronto para transcrever e resumir' : 'Pronto para transcrever';
+    description.textContent = capabilities.cudaAvailable ? 'A GPU NVIDIA está disponível para o reconhecimento de fala. O Gemma usa Vulkan automaticamente ou CPU, conforme a opção selecionada.' : 'O mecanismo está pronto. A fala usará CPU; o Gemma usará Vulkan se disponível ou CPU.';
   }
 }
 
@@ -225,6 +229,7 @@ installLlmButton.addEventListener('click', async () => {
       document.querySelector('#llm-status').textContent = 'Download cancelado; nada foi baixado.';
       return;
     }
+    capabilities.localLlm = state;
     showLanguageModelState(state);
   } catch (error) {
     document.querySelector('#llm-status').textContent = error.message || 'Não foi possível preparar o modelo local.';
@@ -232,6 +237,7 @@ installLlmButton.addEventListener('click', async () => {
   } finally {
     llmInstalling = false;
     installLlmButton.disabled = llmReady;
+    updateAction();
   }
 });
 
@@ -241,8 +247,9 @@ startButton.addEventListener('click', async () => {
   startButton.disabled = true;
   chooseFiles.disabled = true;
   chooseOutput.disabled = true;
+  installLlmButton.disabled = true;
   startButton.textContent = 'Processando…';
-  document.querySelector('#ready-title').textContent = 'Transcrição em andamento';
+  document.querySelector('#ready-title').textContent = selectedMode() === 'clean' ? 'Transcrevendo e limpando' : selectedMode() === 'summary' ? 'Transcrevendo e preparando pautas' : 'Transcrição em andamento';
   progressPanel.hidden = false;
   document.querySelector('#progress-message').textContent = 'Preparando o modelo local…';
   document.querySelector('#progress-bar').value = 0;
@@ -255,6 +262,7 @@ startButton.addEventListener('click', async () => {
       device: document.querySelector('#device').value,
       model: document.querySelector('#model').value,
       language: document.querySelector('#language').value,
+      llmDevice: document.querySelector('#llm-device').value,
     });
     if (result?.canceled) document.querySelector('#progress-message').textContent = 'Download do modelo cancelado. Nenhum arquivo de mídia foi processado.';
   } catch (error) {
@@ -263,6 +271,7 @@ startButton.addEventListener('click', async () => {
     isRunning = false;
     chooseFiles.disabled = false;
     chooseOutput.disabled = false;
+    installLlmButton.disabled = llmReady;
     startButton.innerHTML = 'Iniciar processamento <span aria-hidden="true">→</span>';
     renderFiles();
     updateAction();

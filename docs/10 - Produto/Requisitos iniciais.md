@@ -25,6 +25,8 @@ Gerar materiais de estudo a partir de gravações locais, mantendo timestamps e 
 
 **Texto da interface:** o reconhecimento de fala usa um modelo de IA local. Isso não exige chave, não envia mídia e pode funcionar sem internet após os modelos necessários estarem instalados. Recursos de síntese e descrição visual precisam de modelo de linguagem/visão; a pessoa escolhe modelo local ou provedor externo.
 
+**Alternativa remota planejada:** permitir um provedor de API com plano gratuito/cotas variáveis (por exemplo, Groq ou modelos gratuitos via OpenRouter) para computadores sem recursos locais suficientes. Exigir seleção e consentimento por tarefa; a transcrição em texto será enviada ao provedor, enquanto mídia permanece local. Não habilitar fallback remoto automático. Guardar chaves com Electron `safeStorage`; nunca em `.env`.
+
 ## Fidelidade e rastreabilidade
 
 - Preservar timestamps por gravação e timestamps da linha do tempo consolidada.

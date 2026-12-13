@@ -37,7 +37,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 
 - Áudio e vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
 - ASR local: faster-whisper 1.2.1, via Python. O perfil NVIDIA usa CTranslate2, CUDA 12 e cuDNN 9; verificar a compatibilidade do runtime em cada instalação Windows.
-- LLM: runtime portable `llama.cpp` (sem instalação de Ollama) e modelo Gemma 4 E2B Q4, baixados somente após confirmação e validados por SHA-256. O pacote Windows Vulkan inclui backend GPU para drivers compatíveis, além de CPU. Limpeza/resumo ainda não invocam o modelo.
+- LLM: runtime portable `llama.cpp` (sem instalação de Ollama) e modelo Gemma 4 E2B Q4, baixados somente após confirmação e validados por SHA-256. O pacote Windows Vulkan inclui backend GPU para drivers compatíveis, além de CPU. Limpeza e resumo executam no processo local, com contexto em blocos e outputs separados.
 - API remota futura: adaptador opcional para provedores compatíveis; consentimento explícito antes de transmitir transcrição, token criptografado com Electron `safeStorage`, sem fallback remoto silencioso.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.
 
@@ -49,6 +49,8 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Segredos fora do repositório e preferencialmente no cofre de credenciais do sistema.
 - Fila limita uso de VRAM; descarregar modelos entre fases se necessário.
 - Downloads de runtime/pesos usam URLs e hashes fixos nesta fase, arquivos temporários `.part`, limite de bytes e validação de caminhos do ZIP antes de extrair. Os binários permanecem em `userData`, fora do Git.
+- O servidor do LLM escuta em porta efêmera de `127.0.0.1`, recebe chave aleatória efêmera e é encerrado depois do job; a transcrição permanece no processo principal e não é passada ao renderer.
+- O endpoint de health público do runtime local é usado apenas para detectar prontidão e não contém dados do usuário; requisições de geração usam a chave aleatória.
 
 ## Observação
 

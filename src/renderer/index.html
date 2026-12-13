@@ -54,12 +54,12 @@
         <label class="mode-option">
           <input type="radio" name="mode" value="clean">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Transcrição limpa</strong><span>Remove hesitações excessivas e organiza a leitura, preservando o conteúdo.</span><em>Requer modelo de linguagem</em></span>
+          <span class="mode-text"><strong>Transcrição limpa</strong><span>Remove hesitações excessivas e organiza a leitura, preservando o conteúdo.</span><em>Requer Gemma local; não usa chave de API</em></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="summary">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Resumo e pautas</strong><span>Organiza assuntos, explicações, perguntas e próximos passos com timestamps.</span><em>Requer modelo de linguagem</em></span>
+          <span class="mode-text"><strong>Resumo e pautas</strong><span>Organiza assuntos, explicações, perguntas e próximos passos com timestamps.</span><em>Requer Gemma local; não usa chave de API</em></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="screenshots">
@@ -72,7 +72,7 @@
           <span class="mode-text"><strong>Completo</strong><span>Relatório, transcrição com timestamps, imagens intercaladas e DOCX com sumário automático do Word.</span><em>Modelo de fala + linguagem; visão opcional para descrever slides</em></span>
         </label>
       </div>
-      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala também usa um modelo de IA, mas ele roda localmente. Não exige chave nem envia o áudio. Para os outros modos, o processamento local ou o uso de API será configurável.</span></div>
+      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala também usa um modelo de IA, mas ele roda localmente. Não exige chave nem envia o áudio. Limpeza e resumo usam Gemma local quando instalado; nenhuma API remota está integrada nesta versão.</span></div>
     </section>
 
     <section class="card settings-card" aria-labelledby="settings-title">
@@ -84,6 +84,7 @@
         <label class="field"><span>Processamento de fala</span><select id="device"><option value="auto">Automático (GPU se disponível)</option><option value="cuda">NVIDIA CUDA</option><option value="cpu">Somente CPU</option></select></label>
         <label class="field"><span>Modelo de fala</span><select id="model"><option value="small" selected>Small — equilibrado</option><option value="medium">Medium — maior uso de memória</option><option value="large-v3-turbo">Large v3 Turbo — melhor qualidade, mais recursos</option><option value="base">Base — menor</option></select></label>
         <label class="field"><span>Idioma falado</span><select id="language"><option value="auto" selected>Detectar automaticamente</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
+        <label class="field"><span>Modelo Gemma</span><select id="llm-device"><option value="auto" selected>Automático (Vulkan se disponível)</option><option value="cpu">Somente CPU</option></select></label>
         <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>Será habilitado no modo completo; a transcrição atual mantém um arquivo de saída por gravação.</small></span></label>
       </div>
       <div class="gpu-note"><span aria-hidden="true">◈</span> Automático tenta usar a NVIDIA e recorre à CPU se necessário. CUDA no Windows requer instalar os componentes NVIDIA opcionais.</div>
@@ -91,7 +92,7 @@
         <div class="llm-setup-copy"><strong>Modelo de linguagem local (Gemma 4 E2B Q4)</strong><span id="llm-status">Ainda não instalado. Download opcional de aproximadamente 3,4 GB; não requer chave de API.</span></div>
         <button id="install-llm" class="button button-small" type="button">Preparar modelo local</button>
       </div>
-      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com 2 GB de VRAM, o modelo pode dividir o trabalho entre GPU e memória RAM/CPU, com desempenho menor. O uso do modelo ainda não habilita os modos de resumo nesta versão.</p>
+      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com 2 GB de VRAM, o modelo pode dividir o trabalho entre GPU e memória RAM/CPU, com desempenho menor; recomenda-se ao menos 8 GB de RAM. Gemma habilita limpeza e resumo locais; capturas e DOCX completo seguem em desenvolvimento.</p>
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>

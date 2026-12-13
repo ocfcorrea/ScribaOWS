@@ -77,6 +77,7 @@ coverage/
 # Transcricoes, capturas e artefatos locais
 *.part
 *.txt
+*_pautas.md
 !requirements.txt
 !requirements-gpu.txt
 screenshots/

@@ -21,4 +21,4 @@ Os modos de transcrição limpa e resumo precisam de um modelo de linguagem. O u
 - O pacote do protótipo usa release pré-lançamento fixado do `llama.cpp`; a origem/licença e atualização devem ser revisadas antes de distribuição.
 - Gemma E2B Q4 ocupa aproximadamente 3,35 GB em disco. O requisito de memória de execução também inclui contexto, buffers e cache KV.
 - GPU de 2 GB não comporta o modelo inteiro em VRAM; uso parcial com RAM/CPU pode funcionar, mas será mais lento e depende da RAM total e do driver. Não há garantia universal de desempenho.
-- A preparação do modelo está implementada; os recursos de limpeza/resumo ainda precisam integrar a inferência.
+- A preparação e inferência local estão integradas aos modos de limpeza/resumo; ainda exigem validação ponta a ponta com o modelo instalado e revisão humana dos resultados.

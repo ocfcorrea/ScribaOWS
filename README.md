@@ -41,20 +41,21 @@ A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos d
 
 ### Modelo de linguagem local (preparação experimental)
 
-Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. O uso atual do modelo não habilita os modos de limpeza/resumo, que continuam em desenvolvimento.
+Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. Com os modelos instalados, limpeza e resumo locais ficam disponíveis; capturas e DOCX ainda estão em desenvolvimento.
 
 O instalador fixa o release `b13144` do `llama.cpp` e valida SHA-256 do pacote e dos pesos antes de usá-los. Os pesos do modelo são distribuídos pelo repositório oficial Google Gemma no Hugging Face. O download grande requer conexão e espaço em disco; não há retomada após interrupção nesta fase. A RTX 3070 de 8 GB pode acomodar o modelo Q4 com contexto conservador, mas o uso real depende da memória disponível. Em GPU de 2 GB, o runtime pode descarregar apenas parte das camadas e usar RAM/CPU, com desempenho menor; não promete execução rápida ou compatível em qualquer máquina.
 
-O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. Não use gravações sensíveis com qualquer API remota sem consentir explicitamente com o envio do texto/transcrição. Um adaptador de API gratuita com cotas variáveis pode ser adicionado futuramente; não está habilitado nesta versão.
+O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. Não use gravações sensíveis com qualquer API remota sem consentir explicitamente com o envio do texto/transcrição. Groq e modelos gratuitos via OpenRouter são candidatos a uma integração remota futura, com cotas que variam; essa opção não está habilitada nesta versão.
 
-O modelo `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A implementação atual executa transcrição separada para cada arquivo selecionado e grava TXT com timestamps na pasta escolhida. O protótipo ainda não gera resumos, capturas nem DOCX; o botão de processamento fica desabilitado quando esses modos estão selecionados. O worker foi verificado com fala sintética em português na RTX 3070; a qualidade em gravações reais ainda precisa de avaliação.
+O modelo de fala `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A transcrição cria TXT por arquivo com timestamps. Com o Gemma local instalado, os modos **Transcrição limpa** e **Resumo e pautas** também executam localmente e criam TXT/Markdown correspondentes. Capturas da apresentação e DOCX completo ainda não estão implementados. A integração do LLM ainda precisa de validação ponta a ponta com o modelo baixado; não processe conteúdo sensível sem revisar as saídas geradas automaticamente.
 
 ## Estado do projeto
 
 - Fase 1: documentação, estrutura Obsidian, regras de segurança e Git local.
 - Fase 2: protótipo Electron da interface e seleção local de caminhos.
 - Fase 3: integração do motor local faster-whisper, configuração de GPU e saída TXT.
-- Fase 4: preparação opcional de runtime portable Vulkan e Gemma 4 local, com confirmação e verificação SHA-256; integração aos modos de texto pendente.
+- Fase 4: preparação opcional de runtime portable Vulkan e Gemma 4 local, com confirmação e verificação SHA-256.
+- Fase 5: inferência Gemma local para transcrição limpa e resumo/pautas, processando trechos com timestamps; API remota, capturas e DOCX continuam pendentes.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 

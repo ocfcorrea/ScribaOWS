@@ -104,6 +104,7 @@ def transcribe_one(
             output.flush()
             os.fsync(output.fileno())
         os.replace(temporary, destination)
+        emit("file-complete", output=str(destination))
         return destination
     except Exception:
         try:
