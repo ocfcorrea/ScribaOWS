@@ -104,13 +104,10 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .engine-status.engine-missing { border-color: #3B7778; background: #D2E3E3; color: #1D3B3B; }
 .engine-help { margin: 7px 0 0; color: #3B7778; font-size: 10px; line-height: 1.5; }
 .gpu-note span { padding-right: 5px; color: #3B7778; }
-.llm-setup { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 12px; border: 1px solid #E5EEEE; border-radius: 8px; background: #F8FAFA; }
-.llm-setup-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
-.llm-setup-copy strong { color: #1D3B3B; font-size: 11px; }
-.llm-setup-copy span, .llm-hardware-note { color: #3B7778; font-size: 10px; line-height: 1.45; }
+.llm-hardware-note { color: #3B7778; font-size: 10px; line-height: 1.45; }
 .llm-hardware-note { margin: 7px 0 0; }
 .llm-backend-select { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid #E5EEEE; border-radius: 8px; }
-.llm-backend-select[hidden], .llm-setup[hidden], .remote-model-panel[hidden], .llm-hardware-note[hidden], .gpu-note[hidden] { display: none; }
+.llm-backend-select[hidden], .remote-model-panel[hidden], .llm-hardware-note[hidden], .gpu-note[hidden] { display: none; }
 .llm-backend-select legend { padding: 0 5px; color: #3B7778; font-size: 10px; font-weight: 700; }
 .llm-backend-select label { display: inline-flex; align-items: center; gap: 6px; color: #3B7778; font-size: 10px; }
 .llm-backend-select input { accent-color: var(--blue); }
@@ -172,3 +169,40 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .button-primary span { padding-left: 10px; }
 .footer-note { margin: 13px 0 0; text-align: center; color: #3B7778; font-size: 9px; }
 @media (max-width: 980px) { .topbar { padding: 0 24px; } .mode-grid { grid-template-columns: 1fr; } .mode-option-wide { grid-column: auto; } .wizard-timeline { gap: 5px; padding: 10px; } .timeline-step { gap: 5px; } .timeline-step strong { font-size: 9px; } }
+
+/* Legibilidade e orientação na etapa de recursos. */
+body { font-size: 15px; }
+.layout { max-width: 1100px; }
+.brand { font-size: 20px; }
+.privacy-pill, .lead { font-size: 16px; }
+.eyebrow, .footer-note { font-size: 12px; }
+h1 { font-size: 32px; }
+h2 { font-size: 19px; }
+.section-heading p, .timeline-step strong, .muted, .output-copy strong,
+.mode-text strong, .button, .progress-copy strong, .ready-item,
+.wizard-controls > p, .action-panel strong { font-size: 14px; }
+.timeline-step span, .step, .file-name, .file-number, .file-size,
+.output-copy span, .mode-text span, .mode-text em, .info-note,
+.field, .field select, .check-field, .check-field small,
+.engine-status, .engine-help, .gpu-note, .llm-hardware-note,
+.llm-backend-select legend, .llm-backend-select label,
+.remote-fields input, .remote-config-actions span, .remote-privacy-note,
+.progress-copy span, .progress-hardware span, .progress-eta,
+.progress-stage, .progress-stage-range, .progress-percent,
+.blocker-help, .review-summary, .action-panel p,
+.transcript-review-panel #transcript-review-status, .transcript-review-row { font-size: 13px; }
+.button-small { font-size: 13px; }
+.field select, .remote-fields input { height: 42px; }
+.file-item { background: #E5EEEE; border-color: #97C3C4; box-shadow: inset 3px 0 0 #4E9798; padding: 12px; }
+.file-number { display: grid; flex-basis: 27px; height: 27px; place-items: center; border-radius: 6px; background: #D2E3E3; color: #016D6F; font-weight: 700; }
+.file-name { font-size: 14px; font-weight: 600; }
+.file-size { font-size: 12px; }
+.settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px; }
+.field, .check-field, .llm-backend-select label { position: relative; }
+.field:has(> .help-button), .check-field:has(> .help-button), .llm-backend-select label:has(> .help-button) { padding-right: 31px; }
+.help-button { position: absolute; top: 0; right: 0; display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid #97C3C4; border-radius: 50%; background: #E5EEEE; color: #016D6F; cursor: pointer; font-size: 13px; font-weight: 700; line-height: 1; }
+.help-button:hover, .help-button[aria-expanded="true"] { background: #016D6F; color: white; }
+.help-button:focus-visible, .button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #4E9798; outline-offset: 2px; }
+.help-popover { position: fixed; z-index: 20; max-width: min(330px, calc(100vw - 24px)); padding: 12px 14px; border: 1px solid #97C3C4; border-radius: 9px; background: white; box-shadow: 0 9px 24px #1020202b; color: #1D3B3B; font-size: 14px; line-height: 1.45; }
+.help-popover[hidden] { display: none; }
+@media (max-width: 980px) { .timeline-step strong { font-size: 12px; } }

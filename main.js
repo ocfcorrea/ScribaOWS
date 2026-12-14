@@ -147,12 +147,13 @@ function languageRuntimeEnvironment() {
   return environment;
 }
 
-async function downloadVerified(url, destination, expectedBytes, expectedSha256, label) {
+async function downloadVerified(url, destination, expectedBytes, expectedSha256, label, cancelSignal) {
   const partialPath = `${destination}.part`;
-  const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(3 * 60 * 60 * 1000) });
+  const signal = cancelSignal ? AbortSignal.any([cancelSignal, AbortSignal.timeout(3 * 60 * 60 * 1000)]) : AbortSignal.timeout(3 * 60 * 60 * 1000);
+  const response = await fetch(url, { redirect: 'follow', signal });
   if (!response.ok || !response.body) throw new Error(`Download do ${label} indisponível (HTTP ${response.status}).`);
-  const declaredLength = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength !== expectedBytes) throw new Error(`Tamanho inesperado no download do ${label}.`);
+  const declaredHeader = response.headers.get('content-length');
+  if (declaredHeader !== null && Number(declaredHeader) !== expectedBytes) throw new Error(`Tamanho inesperado no download do ${label}.`);
 
   const handle = await fs.open(partialPath, 'w');
   const hash = createHash('sha256');
@@ -181,7 +182,13 @@ async function downloadVerified(url, destination, expectedBytes, expectedSha256,
     await fs.rm(partialPath, { force: true });
     throw new Error(`A verificação de integridade do ${label} falhou; o arquivo parcial foi removido.`);
   }
-  await fs.rename(partialPath, destination);
+  try {
+    signal.throwIfAborted();
+    await fs.rename(partialPath, destination);
+  } catch (error) {
+    await fs.rm(partialPath, { force: true });
+    throw error;
+  }
 }
 
 async function listArchiveEntries(archivePath) {
@@ -595,21 +602,21 @@ ipcMain.handle('remote-ai:delete', async (event) => {
   return { configured: false };
 });
 
-ipcMain.handle('llm:install', async (event) => {
-  assertTrustedSender(event);
-  if (transcriptionRunning) throw new Error('Aguarde o fim do processamento antes de baixar o modelo.');
+async function ensureLocalLanguageModel(job) {
   if (languageModelInstalling) throw new Error('A preparação do modelo local já está em andamento.');
   const state = await localLlmState();
   if (state.ready) return state;
+  sendProgress({ type: 'status', message: 'A IA local precisa de um download. Confirme ou cancele na janela aberta.' });
   const confirmation = await dialog.showMessageBox(mainWindow, {
     type: 'warning',
     buttons: ['Baixar Gemma local', 'Cancelar'],
     defaultId: 1,
     cancelId: 1,
-    title: 'Preparar IA local',
+    title: 'Preparar IA local para este resultado',
     message: `O download exige aproximadamente ${((LOCAL_LLM.modelBytes + (state.runtimeInstalled ? 0 : LOCAL_LLM.runtimeBytes)) / 1e9).toFixed(2)} GB de espaço livre.`,
     detail: `O modelo Gemma 4 E2B Q4 (cerca de 3,35 GB)${state.runtimeInstalled ? '' : ' e o runtime llama.cpp para Vulkan (cerca de 38 MB)'} serão baixados do Google Gemma (Hugging Face) e do projeto llama.cpp (GitHub), e armazenados no diretório local do aplicativo. Os arquivos de áudio, vídeo e transcrição não são enviados. O modelo não está incluído no Git. Em placas com pouca VRAM, parte do processamento pode ocorrer na memória RAM/CPU e ficar mais lento.`,
   });
+  throwIfCanceled(job);
   if (confirmation.response !== 0) return { canceled: true, ...(await localLlmState()) };
 
   languageModelInstalling = true;
@@ -618,15 +625,17 @@ ipcMain.handle('llm:install', async (event) => {
   try {
     if (!state.runtimeInstalled) {
       sendLlmProgress({ type: 'status', message: 'Baixando runtime local verificado…' });
-      await downloadVerified(LOCAL_LLM.runtimeUrl, archivePath, LOCAL_LLM.runtimeBytes, LOCAL_LLM.runtimeSha256, 'runtime');
+      await downloadVerified(LOCAL_LLM.runtimeUrl, archivePath, LOCAL_LLM.runtimeBytes, LOCAL_LLM.runtimeSha256, 'runtime', job.controller.signal);
+      throwIfCanceled(job);
       sendLlmProgress({ type: 'status', message: 'Validando e preparando runtime…' });
       await installLlmRuntime(archivePath);
       await fs.rm(archivePath, { force: true });
     }
     if (!state.modelInstalled) {
       sendLlmProgress({ type: 'status', message: 'Baixando Gemma 4 E2B Q4 (3,35 GB)…' });
-      await downloadVerified(LOCAL_LLM.modelUrl, modelPath, LOCAL_LLM.modelBytes, LOCAL_LLM.modelSha256, 'modelo Gemma');
+      await downloadVerified(LOCAL_LLM.modelUrl, modelPath, LOCAL_LLM.modelBytes, LOCAL_LLM.modelSha256, 'modelo Gemma', job.controller.signal);
     }
+    throwIfCanceled(job);
     const installed = await localLlmState();
     sendLlmProgress({ type: 'complete', message: 'Runtime e modelo local estão prontos.' });
     return installed;
@@ -637,7 +646,7 @@ ipcMain.handle('llm:install', async (event) => {
   } finally {
     languageModelInstalling = false;
   }
-});
+}
 
 function modelCacheExists(model) {
   const modelName = model === 'large-v3-turbo'
@@ -1006,9 +1015,6 @@ ipcMain.handle('transcription:start', async (event, options) => {
   if (!options || !['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(options.mode)) throw new Error('Selecione um tipo de resultado válido.');
   const llmBackend = options.llmBackend === 'remote' ? 'remote' : 'local';
   const includeVisualText = options.mode === 'complete' && options.includeVisualText === true;
-  if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'local' && !(await localLlmState()).ready) {
-    throw new Error('Prepare o Gemma local antes de usar a transcrição limpa ou o resumo.');
-  }
   if (!Array.isArray(options.ids) || options.ids.length === 0 || options.ids.length > 50) throw new Error('Selecione de 1 a 50 gravações.');
   if (!outputPath) throw new Error('Escolha uma pasta de saída.');
   const requestedModel = ['tiny', 'base', 'small', 'medium', 'large-v3', 'large-v3-turbo'].includes(options.model) ? options.model : 'auto';
@@ -1035,6 +1041,10 @@ ipcMain.handle('transcription:start', async (event, options) => {
     throw new Error('Instale os componentes de imagens e Word com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.');
   }
   throwIfCanceled(job);
+  if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'local') {
+    const prepared = await ensureLocalLanguageModel(job);
+    if (prepared.canceled) return { canceled: true, message: 'Preparação da IA local cancelada. Nenhum arquivo foi enviado.' };
+  }
 
   if (options.mode !== 'screenshots' && !(await modelCacheExists(model))) {
     const confirmation = await dialog.showMessageBox(mainWindow, {

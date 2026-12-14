@@ -10,7 +10,6 @@ contextBridge.exposeInMainWorld('localApp', Object.freeze({
   listOpenCodeModels: () => ipcRenderer.invoke('remote-ai:opencode-models'),
   saveRemoteAiConfig: (config) => ipcRenderer.invoke('remote-ai:save', config),
   deleteRemoteAiConfig: () => ipcRenderer.invoke('remote-ai:delete'),
-  installLocalLanguageModel: () => ipcRenderer.invoke('llm:install'),
   startTranscription: (options) => ipcRenderer.invoke('transcription:start', options),
   cancelTranscription: () => ipcRenderer.invoke('transcription:cancel'),
   getReviewPage: (page) => ipcRenderer.invoke('review:page', page),
