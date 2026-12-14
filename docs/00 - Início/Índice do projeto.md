@@ -1,6 +1,6 @@
 ﻿# Índice do projeto
 
-Notas do cofre Obsidian para o projeto **Transcrição Local**.
+Notas do cofre Obsidian para o projeto **ScribaOWS**.
 
 ## Produto
 

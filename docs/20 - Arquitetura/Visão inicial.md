@@ -47,6 +47,10 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - API remota opcional: presets OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Groq e OpenCode, mais endpoint customizado seguro; protocolo compatível selecionável, consentimento por tarefa, chave cifrada com Electron `safeStorage`, sem fallback remoto silencioso.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.
 
+## Diretório de dados do ScribaOWS
+
+O nome apresentado ao usuário é **ScribaOWS**. Instalações novas usam `%APPDATA%\ScribaOWS` para modelos, runtime e configuração cifrada da API. Se já existir `%APPDATA%\Transcricao Local`, o processo principal mantém esse diretório como `userData` para não perder downloads e credenciais da instalação anterior. A pasta escolhida é externa ao repositório.
+
 ## Segurança
 
 - Renderer sem Node.js direto; IPC validado.

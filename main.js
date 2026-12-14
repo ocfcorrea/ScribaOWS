@@ -6,12 +6,18 @@ const https = require('node:https');
 const net = require('node:net');
 const { safeStorage } = require('electron');
 const fs = require('node:fs/promises');
+const { existsSync, mkdirSync } = require('node:fs');
 const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const { parseOpenCodeCatalog } = require('./lib/opencode-catalog');
 
-app.setName('Transcricao Local');
-app.setPath('userData', path.join(app.getPath('appData'), 'Transcricao Local'));
+app.setName('ScribaOWS');
+const legacyUserDataPath = path.join(app.getPath('appData'), 'Transcricao Local');
+const scribaUserDataPath = path.join(app.getPath('appData'), 'ScribaOWS');
+// Existing installations keep their models and encrypted API configuration in place.
+const userDataPath = existsSync(legacyUserDataPath) ? legacyUserDataPath : scribaUserDataPath;
+mkdirSync(userDataPath, { recursive: true });
+app.setPath('userData', userDataPath);
 const trustedOrigin = 'app://ui';
 const rendererRoot = path.join(__dirname, 'src', 'renderer');
 const workerPath = path.join(__dirname, 'worker', 'transcribe.py');
@@ -354,7 +360,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 680,
     backgroundColor: '#f5f7fa',
-    title: 'Transcrição Local',
+    title: 'ScribaOWS',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

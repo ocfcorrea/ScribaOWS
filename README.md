@@ -1,8 +1,10 @@
-# Transcrição Local
+# ScribaOWS
 
 **Transforme gravações de aulas e reuniões em texto, pautas e documentos Word com capturas sincronizadas.**
 
 Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhecimento de fala roda no computador; para revisar e resumir o texto, você escolhe entre o Gemma local e uma API remota. Os arquivos de áudio e vídeo não são importados para uma página web nem enviados a um servidor do projeto.
+
+Ao atualizar uma instalação anterior de **Transcrição Local**, o ScribaOWS continua usando a pasta de dados antiga, se ela existir, para manter modelos baixados e a configuração protegida da API. Em instalações novas, os dados ficam em `%APPDATA%\ScribaOWS`.
 
 > **Estado:** protótipo funcional executado pelo código-fonte. Ainda não há instalador ou pacote de distribuição.
 
