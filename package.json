@@ -2,6 +2,7 @@
   "name": "transcricao-local",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Aplicativo local para transcrever gravações e gerar documentos de estudo.",
   "main": "main.js",
   "scripts": {

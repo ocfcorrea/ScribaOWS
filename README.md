@@ -4,7 +4,7 @@
 
 Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhecimento de fala roda no computador; para revisar e resumir o texto, você escolhe entre o Gemma local e uma API remota. Os arquivos de áudio e vídeo não são importados para uma página web nem enviados a um servidor do projeto.
 
-> **Estado:** protótipo funcional executado pelo código-fonte. Ainda não há instalador, pacote de distribuição ou licença definida para o código.
+> **Estado:** protótipo funcional executado pelo código-fonte. Ainda não há instalador ou pacote de distribuição.
 
 ## O que o aplicativo gera
 
@@ -97,4 +97,4 @@ As decisões técnicas, o modelo de segurança e o histórico estão no [índice
 
 ## Licença e distribuição
 
-**A licença do código ainda não foi definida.** [Publicar este repositório no GitHub não concede, por si só, permissão de redistribuição ou modificação](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). Antes de distribuir um instalador, também é necessário revisar os avisos e as licenças dos modelos, do runtime e das bibliotecas nativas. Há um [relato sobre componentes FFmpeg sob GPL em wheels do PyAV](https://github.com/PyAV-Org/PyAV/issues/2270); a licença do código PyAV não determina sozinha a licença do binário distribuído.
+O código deste projeto está sob a [licença MIT](LICENSE). Ela não altera as licenças dos modelos, do runtime nem das dependências. Antes de distribuir um instalador, revise os avisos e as licenças desses componentes. Há um [relato sobre componentes FFmpeg sob GPL em wheels do PyAV](https://github.com/PyAV-Org/PyAV/issues/2270); a licença do código PyAV não determina sozinha a licença do binário distribuído.

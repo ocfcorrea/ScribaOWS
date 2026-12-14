@@ -46,7 +46,7 @@ Transcrição em TXT/MD/SRT/VTT e documento final DOCX. A lista final depende da
 - Plataformas alvo além do Windows.
 - Modelo local padrão para transcrição e resumo.
 - Política de retenção e configuração dos arquivos temporários.
-- Licença do projeto e pacote de distribuição.
+- Pacote de distribuição e revisão das licenças de modelos e bibliotecas nativas. O código do projeto usa MIT.
 
 ### Provedores remotos (atualização 2026-12-13)
 
