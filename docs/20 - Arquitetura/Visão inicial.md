@@ -66,7 +66,7 @@ O nome apresentado ao usuário é **ScribaOWS**. Instalações novas usam `%APPD
 
 ## Observação
 
-Transcrição limpa, resumo e API remota ainda precisam de validação funcional com um modelo/conta configurados. Capturas e DOCX completo estão conectados: um worker PyAV/Pillow amostra pontos do vídeo, salva JPEG/JSON e monta o DOCX com python-docx. O sumário usa um campo nativo do Word e deve ser atualizado ao abrir. A seleção de capturas mede mudança visual; não extrai nem compreende texto dos slides. Testes sintéticos verificam imagens intercaladas, campos Word e timestamps consolidados.
+Transcrição limpa, resumo e API remota ainda precisam de validação funcional com um modelo/conta configurados. Capturas e DOCX completo estão conectados: um worker PyAV/Pillow amostra pontos do vídeo, usa RapidOCR local nos JPEG e monta o DOCX com python-docx. O sumário usa um campo nativo do Word e deve ser atualizado ao abrir. O OCR extrai texto de imagens capturadas, mas não compreende diagramas; mudanças entre pontos de amostragem podem ser perdidas. Testes sintéticos verificam OCR, imagens intercaladas, campos Word e timestamps consolidados.
 
 ## Presets remotos de IA (atualização 2026-12-13)
 

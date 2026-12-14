@@ -20,7 +20,7 @@ Para incluir as bibliotecas CUDA/cuDNN da NVIDIA no instalador, execute antes `.
 .\scripts\build-windows.ps1 -IncludeNvidia
 ```
 
-Essa opção aumenta bastante o tamanho do instalador. Mesmo sem ela, o aplicativo permite CPU e o Gemma local pode usar Vulkan após download do runtime e do modelo. Os modelos Whisper e Gemma **não** fazem parte do instalador; são baixados somente após confirmação no aplicativo. Verifique drivers e licenças dos componentes distribuídos antes de publicar o executável.
+Essa opção aumenta bastante o tamanho do instalador. Mesmo sem ela, o aplicativo permite CPU e o Gemma local pode usar Vulkan após download do runtime e do modelo. Os modelos Whisper e Gemma **não** fazem parte do instalador; são baixados somente após confirmação no aplicativo. Os modelos pequenos de OCR do RapidOCR são empacotados para que a leitura dos slides rode localmente em CPU. Verifique drivers e licenças dos componentes distribuídos antes de publicar o executável.
 
 ## Verificações antes de distribuir
 
@@ -28,4 +28,4 @@ Essa opção aumenta bastante o tamanho do instalador. Mesmo sem ela, o aplicati
 - Confira transcrição, capturas e DOCX com mídia sintética ou autorizada.
 - Teste o modo CUDA em uma máquina NVIDIA quando usar `-IncludeNvidia`.
 - Revise as licenças dos binários empacotados, sobretudo FFmpeg/PyAV e CUDA/cuDNN. A licença MIT do código não altera essas licenças.
-- O instalador gerado localmente não recebe assinatura digital automaticamente.
+- Siga o [[Checklist de lançamento]]: a assinatura digital do executável, worker e instalador é a **última etapa**, após os testes e a revisão de licenças. O instalador gerado localmente ainda não é assinado.

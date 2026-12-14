@@ -22,7 +22,7 @@
 | Dependência/modelo com licença incompatível | Revisão de licença de cada componente e modelo antes de distribuição |
 | Pacote/modelo alterado ou truncado durante download | Fixar a origem, tamanho e SHA-256; apagar temporário quando falhar a validação; nunca carregar o `.part` |
 | ZIP do runtime grava fora da pasta do aplicativo | Conferir todos os nomes do arquivo compactado antes da extração, rejeitando caminho absoluto e `..`; extrair apenas em staging dentro de `userData` |
-| API remota recebe conteúdo sensível sem intenção | Nenhum fallback remoto; escolha explícita local/remoto e diálogo de consentimento por job; somente texto transcrito é enviado |
+| API remota recebe conteúdo sensível sem intenção | Nenhum fallback remoto; escolha explícita local/remoto e diálogo de consentimento por job; texto OCR só é enviado no modo Completo se a pessoa marcar a opção, desligada ao escolher API remota |
 | Endpoint remoto pode apontar a serviço local ou rede privada | Presets HTTPS e endpoint customizado com validação DNS/IP público, conexão fixada ao IP validado, porta padrão e redirecionamentos recusados |
 | Chave ou transcrição registrada em logs/renderer | Chave cifrada via safeStorage assíncrono, não retornada ao renderer; payload não logado, erros remotos expõem apenas status genérico |
 | Outro processo local tenta chamar o LLM ativo | Servidor vinculado somente a `127.0.0.1`, porta aleatória efêmera, chave aleatória de curta duração para APIs de geração e desligamento ao final do job; health check não recebe dados |
@@ -30,7 +30,7 @@
 
 ## Regra de rede
 
-A execução local não deve transmitir mídia, transcrição, capturas, telemetria ou diagnósticos. Downloads consentidos de runtime/modelo são exceções de distribuição, sem conteúdo da gravação. A API remota disponível fica opt-in por job, explica o envio do texto ao provedor selecionado e transmite somente trechos da transcrição e prompts de tarefa.
+A execução local não deve transmitir mídia, transcrição, capturas, telemetria ou diagnósticos. Downloads consentidos de runtime/modelo são exceções de distribuição, sem conteúdo da gravação. A API remota disponível fica opt-in por job e explica o envio do texto ao provedor selecionado. Transmite trechos da transcrição e prompts de tarefa; no modo Completo, texto OCR extraído dos slides só é incluído após marcação específica e confirmação. Imagens, nomes e caminhos não são enviados.
 
 ## Antes de distribuir
 

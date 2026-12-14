@@ -31,3 +31,7 @@ O endpoint personalizado é validado no processo principal: somente HTTPS na por
 
 O preset OpenAI exige chave da API; assinatura ChatGPT Plus/Pro não inclui faturamento da API. Google recebe a chave em `x-goog-api-key`; Anthropic usa `x-api-key` e versão da API; APIs OpenAI compatíveis usam Bearer. Modelos, preços e cotas dependem da conta do provedor.
 Nota OpenCode: a API de inferência documenta famílias OpenAI, Anthropic e Gemini por modelo; o acesso aos modelos gratuitos depende das regras do serviço e pode ser restrito ao próprio cliente OpenCode. O aplicativo não garante que todo modelo listado no serviço possa ser usado externamente.
+
+## Atualização — texto OCR opcional
+
+No modo Completo, o OCR de capturas é local. Ao escolher API remota, a opção de incluir texto OCR no resumo é desligada; a pessoa precisa marcá-la conscientemente. O diálogo de confirmação informa o envio da transcrição e, se selecionado, do texto OCR. Áudio, vídeo, imagens, nomes e caminhos continuam locais. O texto OCR usado na análise é limitado para reduzir custo e exposição.

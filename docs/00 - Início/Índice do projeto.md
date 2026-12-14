@@ -17,6 +17,8 @@ Notas do cofre Obsidian para o projeto **ScribaOWS**.
 ## Distribuição
 
 - [[50 - Distribuição/Instalador Windows|Instalador Windows]]
+- [[50 - Distribuição/Checklist de lançamento|Checklist de lançamento — assinatura por último]]
+- [[50 - Distribuição/Inventário de licenças|Inventário preliminar de licenças]]
 
 ## Histórico
 
