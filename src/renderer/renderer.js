@@ -342,12 +342,19 @@ function showLanguageModelState(state) {
   llmReady = Boolean(state?.ready);
   if (state?.ready) {
     status.textContent = 'Gemma 4 e runtime local verificado estão instalados. Nenhuma chave de API é necessária.';
-    installLlmButton.textContent = 'Modelo preparado';
-    installLlmButton.disabled = true;
+    installLlmButton.textContent = 'Verificar novamente';
+    installLlmButton.disabled = false;
   } else if (state?.modelInstalled) {
     status.textContent = 'Modelo encontrado; runtime local ainda precisa ser preparado.';
+    installLlmButton.textContent = 'Preparar runtime local';
+    installLlmButton.disabled = false;
   } else if (state?.runtimeInstalled) {
     status.textContent = 'Runtime local encontrado; o modelo Gemma ainda precisa ser baixado.';
+    installLlmButton.textContent = 'Baixar modelo Gemma';
+    installLlmButton.disabled = false;
+  } else {
+    installLlmButton.textContent = 'Preparar Gemma local';
+    installLlmButton.disabled = false;
   }
 }
 
@@ -371,22 +378,30 @@ installLlmButton.addEventListener('click', async () => {
   if (llmInstalling) return;
   llmInstalling = true;
   installLlmButton.disabled = true;
-  installLlmButton.textContent = 'Preparando…';
-  document.querySelector('#llm-status').textContent = 'Aguardando confirmação e preparando download local.';
+  if (llmReady) {
+    installLlmButton.textContent = 'Verificando…';
+    document.querySelector('#llm-status').textContent = 'Conferindo novamente se o modelo e o runtime continuam disponíveis neste computador.';
+  } else {
+    installLlmButton.textContent = 'Preparando…';
+    document.querySelector('#llm-status').textContent = 'Aguardando confirmação e preparando download local.';
+  }
   try {
-    const state = await window.localApp.installLocalLanguageModel();
+    const state = llmReady
+      ? await window.localApp.getCapabilities().then((result) => { capabilities = result; return result.localLlm; })
+      : await window.localApp.installLocalLanguageModel();
     if (state?.canceled) {
       document.querySelector('#llm-status').textContent = 'Download cancelado; nada foi baixado.';
       return;
     }
     capabilities.localLlm = state;
     showLanguageModelState(state);
+    if (state?.ready) wizardFeedback.textContent = 'Gemma e runtime local verificados. Se o início ainda estiver bloqueado, veja o item em vermelho na etapa Revisar e iniciar.';
   } catch (error) {
     document.querySelector('#llm-status').textContent = error.message || 'Não foi possível preparar o modelo local.';
-    installLlmButton.textContent = 'Tentar novamente';
+    installLlmButton.textContent = llmReady ? 'Verificar novamente' : 'Tentar novamente';
   } finally {
     llmInstalling = false;
-    installLlmButton.disabled = llmReady;
+    installLlmButton.disabled = false;
     updateAction();
   }
 });
@@ -422,7 +437,7 @@ startButton.addEventListener('click', async () => {
     isRunning = false;
     chooseFiles.disabled = false;
     chooseOutput.disabled = false;
-    installLlmButton.disabled = llmReady;
+    installLlmButton.disabled = false;
     startButton.innerHTML = 'Iniciar processamento <span aria-hidden="true">→</span>';
     renderFiles();
     updateAction();

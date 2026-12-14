@@ -65,6 +65,8 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .mode-option { display: flex; position: relative; min-height: 82px; gap: 10px; padding: 12px; border: 1px solid #e2e8ef; border-radius: 9px; cursor: pointer; }
 .mode-option.selected { border-color: #7ba9eb; background: #f6f9ff; box-shadow: inset 0 0 0 1px #d7e7ff; }
+.mode-option-unavailable { cursor: not-allowed; opacity: .58; background: #fafbfd; }
+.mode-option-unavailable:hover { border-color: #e2e8ef; }
 .mode-option input { position: absolute; opacity: 0; pointer-events: none; }
 .radio-mark { flex: 0 0 15px; height: 15px; margin-top: 2px; border: 1px solid #aab6c2; border-radius: 50%; }
 .mode-option.selected .radio-mark { border: 5px solid var(--blue); }
