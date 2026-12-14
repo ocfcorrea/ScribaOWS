@@ -14,6 +14,7 @@ app.setPath('userData', path.join(app.getPath('appData'), 'Transcricao Local'));
 const trustedOrigin = 'app://ui';
 const rendererRoot = path.join(__dirname, 'src', 'renderer');
 const workerPath = path.join(__dirname, 'worker', 'transcribe.py');
+const reportWorkerPath = path.join(__dirname, 'worker', 'report.py');
 const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv', 'Scripts', 'python.exe');
 const selectedPaths = new Map();
 let outputPath = null;
@@ -555,6 +556,37 @@ function runWorker(args, gpuName, hasAnalysis) {
   });
 }
 
+function runReportWorker(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(pythonPath, [reportWorkerPath, ...args], { cwd: __dirname, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
+    activeWorker = child;
+    let buffer = '';
+    let result = null;
+    let errorMessage = null;
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+      if (buffer.length > 65536) buffer = '';
+      for (const line of lines) {
+        try {
+          const event = JSON.parse(line);
+          if (event.type === 'result') result = event;
+          if (event.type === 'error') errorMessage = event.message;
+          if (['status', 'visual-progress', 'capture-complete'].includes(event.type)) sendProgress(event);
+        } catch { /* Ignora saída não estruturada. */ }
+      }
+    });
+    child.once('error', () => reject(new Error('Não foi possível iniciar a extração visual local.')));
+    child.once('close', (code) => {
+      if (activeWorker === child) activeWorker = null;
+      if (code === 0 && result) resolve(result);
+      else reject(new Error(errorMessage || 'A extração visual ou geração do documento foi interrompida.'));
+    });
+  });
+}
+
 async function chooseLoopbackPort() {
   const server = createServer();
   await new Promise((resolve, reject) => {
@@ -775,16 +807,17 @@ async function writeAnalysis(sourcePath, outputDirectory, mode, queryModel, mode
     await fs.rm(temporary, { force: true });
     throw error;
   }
+  return destination;
 }
 
 ipcMain.handle('transcription:start', async (event, options) => {
   assertTrustedSender(event);
   if (transcriptionRunning) throw new Error('Já existe um processamento em andamento.');
   if (languageModelInstalling) throw new Error('Aguarde o fim do download do modelo local.');
-  if (!options || !['transcript', 'clean', 'summary'].includes(options.mode)) throw new Error('Este tipo de resultado ainda não foi integrado.');
+  if (!options || !['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(options.mode)) throw new Error('Selecione um tipo de resultado válido.');
   const llmBackend = options.llmBackend === 'remote' ? 'remote' : 'local';
   let remoteConfig = null;
-  if (options.mode !== 'transcript' && llmBackend === 'local' && !(await localLlmState()).ready) {
+  if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'local' && !(await localLlmState()).ready) {
     throw new Error('Prepare o Gemma local antes de usar a transcrição limpa ou o resumo.');
   }
   if (!Array.isArray(options.ids) || options.ids.length === 0 || options.ids.length > 50) throw new Error('Selecione de 1 a 50 gravações.');
@@ -796,7 +829,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
   const inputPaths = options.ids.map((id) => selectedPaths.get(id));
   if (inputPaths.some((item) => !item)) throw new Error('A seleção de arquivos expirou. Selecione novamente.');
 
-  if (options.mode !== 'transcript' && llmBackend === 'remote') {
+  if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'remote') {
     remoteConfig = await readRemoteAiConfig();
     if (!remoteConfig) throw new Error('Configure e salve um provedor remoto antes de selecionar essa opção.');
     const providerName = REMOTE_PROVIDERS[remoteConfig.provider].name;
@@ -807,7 +840,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
       cancelId: 1,
       title: 'Confirme o envio ao provedor de IA',
       message: `O texto transcrito de ${inputPaths.length} ${inputPaths.length === 1 ? 'gravação' : 'gravações'} será enviado a ${providerName} usando o modelo ${remoteConfig.model}.`,
-      detail: `O áudio, vídeo, nomes e caminhos dos arquivos permanecem no computador. Depois da transcrição local, os trechos de texto serão transmitidos ao provedor para ${options.mode === 'clean' ? 'revisão' : 'resumo e pautas'}. Gravações longas podem exigir várias chamadas. ${remoteConfig.provider === 'custom' ? `Destino: ${new URL(remoteConfig.endpoint).origin}.` : ''} O provedor pode processar ou reter dados conforme seus termos e políticas; cotas e cobranças dependem da conta e do modelo. Esta confirmação vale apenas para este processamento.`,
+      detail: `O áudio, vídeo, imagens, nomes e caminhos dos arquivos permanecem no computador. Depois da transcrição local, os trechos de texto serão transmitidos ao provedor para ${options.mode === 'clean' ? 'revisão' : 'resumo e pautas'}. Gravações longas podem exigir várias chamadas. ${remoteConfig.provider === 'custom' ? `Destino: ${new URL(remoteConfig.endpoint).origin}.` : ''} O provedor pode processar ou reter dados conforme seus termos e políticas; cotas e cobranças dependem da conta e do modelo. Esta confirmação vale apenas para este processamento.`,
     });
     if (confirmation.response !== 0) {
       remoteConfig.apiKey = '';
@@ -815,11 +848,13 @@ ipcMain.handle('transcription:start', async (event, options) => {
     }
   }
 
-  const capabilities = await probeWorker();
-  if (!capabilities.transcriptionReady) throw new Error('Instale o mecanismo local pelo comando indicado no README e reinicie o aplicativo.');
-  if (device === 'cuda' && !capabilities.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
+  if (options.mode !== 'screenshots') {
+    const capabilities = await probeWorker();
+    if (!capabilities.transcriptionReady) throw new Error('Instale o mecanismo local pelo comando indicado no README e reinicie o aplicativo.');
+    if (device === 'cuda' && !capabilities.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
+  }
 
-  if (!(await modelCacheExists(model))) {
+  if (options.mode !== 'screenshots' && !(await modelCacheExists(model))) {
     const confirmation = await dialog.showMessageBox(mainWindow, {
       type: 'question',
       buttons: ['Baixar o modelo', 'Cancelar'],
@@ -838,13 +873,21 @@ ipcMain.handle('transcription:start', async (event, options) => {
   transcriptionRunning = true;
   let languageServer = null;
   try {
+    const reportArgs = ['--mode', options.mode === 'screenshots' ? 'screenshots' : 'complete', '--output-dir', outputPath];
+    for (const inputPath of inputPaths) reportArgs.push('--input', inputPath);
+    if (options.joinTimeline === true) reportArgs.push('--join-timeline');
+    if (options.mode === 'screenshots') {
+      const report = await runReportWorker(reportArgs);
+      sendProgress({ type: 'complete', count: report.captures, message: `${report.captures} capturas salvas na pasta de saída.` });
+      return { completed: true, captures: report.captures };
+    }
     const gpuName = await detectedGpuName();
     const args = [workerPath, '--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
     for (const inputPath of inputPaths) args.push('--input', inputPath);
     const transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript');
     if (options.mode !== 'transcript') {
       const chunkCounts = await Promise.all(transcriptPaths.map(async (transcriptPath) => splitTranscript(await fs.readFile(transcriptPath, 'utf8')).length));
-      const totalSteps = chunkCounts.reduce((sum, count) => sum + count * (options.mode === 'summary' ? 2 : 1), 0);
+      const totalSteps = chunkCounts.reduce((sum, count) => sum + count * (options.mode === 'summary' ? 2 : options.mode === 'complete' ? 3 : 1), 0);
       let completedSteps = 0;
       let queryModel;
       let modelLabel;
@@ -865,8 +908,21 @@ ipcMain.handle('transcription:start', async (event, options) => {
         sendProgress({ type: 'analysis-progress', completed: completedSteps, total: totalSteps });
         return result;
       };
-      for (const transcriptPath of transcriptPaths) await writeAnalysis(transcriptPath, outputPath, options.mode, trackedQuery, modelLabel);
-      sendProgress({ type: 'complete', count: transcriptPaths.length, message: options.mode === 'clean' ? 'Transcrições limpas concluídas.' : 'Resumos e pautas concluídos.' });
+      const cleanPaths = [];
+      const summaryPaths = [];
+      for (const transcriptPath of transcriptPaths) {
+        if (options.mode === 'complete') cleanPaths.push(await writeAnalysis(transcriptPath, outputPath, 'clean', trackedQuery, modelLabel));
+        if (options.mode !== 'complete') await writeAnalysis(transcriptPath, outputPath, options.mode, trackedQuery, modelLabel);
+        else summaryPaths.push(await writeAnalysis(transcriptPath, outputPath, 'summary', trackedQuery, modelLabel));
+      }
+      if (options.mode === 'complete') {
+        for (const transcriptPath of transcriptPaths) reportArgs.push('--transcript', transcriptPath);
+        for (const cleanPath of cleanPaths) reportArgs.push('--clean', cleanPath);
+        for (const summaryPath of summaryPaths) reportArgs.push('--summary', summaryPath);
+        sendProgress({ type: 'visual-start', total: inputPaths.length });
+        const report = await runReportWorker(reportArgs);
+        sendProgress({ type: 'complete', count: transcriptPaths.length, message: `Relatório Word concluído com ${report.captures} capturas.` });
+      } else sendProgress({ type: 'complete', count: transcriptPaths.length, message: options.mode === 'clean' ? 'Transcrições limpas concluídas.' : 'Resumos e pautas concluídos.' });
     }
     return { completed: true, count: inputPaths.length };
   } catch (error) {

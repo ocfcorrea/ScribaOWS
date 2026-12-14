@@ -23,6 +23,8 @@ let progressPhase = 'idle';
 let speechPercent = 0;
 let analysisCompleted = 0;
 let analysisTotal = 0;
+let visualStartedAt = 0;
+let visualPercent = 0;
 let jobErrorMessage = null;
 let currentWizardStep = 1;
 const wizardPages = [...document.querySelectorAll('.wizard-page')];
@@ -62,8 +64,11 @@ function updateTiming() {
     estimate = `~${formatTime(analysisElapsed * (analysisTotal - analysisCompleted) / analysisCompleted)} na análise`;
   } else if (progressPhase === 'analysis' && analysisCompleted >= analysisTotal && analysisTotal > 0) {
     estimate = 'finalizando arquivos';
+  } else if (progressPhase === 'visual' && visualStartedAt && visualPercent > 0 && visualPercent < 100) {
+    const visualElapsed = (Date.now() - visualStartedAt) / 1000;
+    estimate = `~${formatTime(visualElapsed * (100 - visualPercent) / visualPercent)} na extração de imagens`;
   }
-  document.querySelector('#progress-eta').textContent = `Decorrido: ${formatTime(elapsed)} · Restante: ${estimate}. Estimativa medida pelo avanço real; pode variar.`;
+  document.querySelector('#progress-eta').textContent = `Decorrido: ${formatTime(elapsed)} · Nesta etapa: ${estimate}. Estimativa medida pelo avanço real; pode variar.`;
 }
 setInterval(updateTiming, 1000);
 
@@ -76,24 +81,43 @@ function selectedLlmBackend() {
 }
 
 function updateLlmBackendPanels() {
+  const needsLanguage = ['clean', 'summary', 'complete'].includes(selectedMode());
+  const needsSpeech = selectedMode() !== 'screenshots';
   const remote = selectedLlmBackend() === 'remote';
-  localModelPanel.hidden = remote;
-  remoteModelPanel.hidden = !remote;
+  document.querySelector('.llm-backend-select').hidden = !needsLanguage;
+  localModelPanel.hidden = !needsLanguage || remote;
+  remoteModelPanel.hidden = !needsLanguage || !remote;
+  document.querySelector('.llm-hardware-note').hidden = !needsLanguage;
+  document.querySelector('.gpu-note').hidden = !needsSpeech;
+  for (const selector of ['#device', '#model', '#language']) {
+    const control = document.querySelector(selector);
+    control.disabled = !needsSpeech;
+    control.closest('.field').classList.toggle('setting-disabled-control', !needsSpeech);
+  }
+  const languageDevice = document.querySelector('#llm-device');
+  languageDevice.disabled = !needsLanguage || remote;
+  languageDevice.closest('.field').classList.toggle('setting-disabled-control', languageDevice.disabled);
+  const timeline = document.querySelector('#join-timeline');
+  timeline.disabled = selectedMode() !== 'complete';
+  timeline.closest('.check-field').classList.toggle('setting-disabled', timeline.disabled);
   updateAction();
 }
 
 function updateAction() {
   const mode = selectedMode();
-  const llmMode = mode === 'clean' || mode === 'summary';
+  const llmMode = ['clean', 'summary', 'complete'].includes(mode);
+  const needsSpeech = mode !== 'screenshots';
   const selectedLlmReady = selectedLlmBackend() === 'remote' ? remoteAiConfig.configured : capabilities.localLlm?.ready;
-  const gpuUnavailable = document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
-  const supportedMode = ['transcript', 'clean', 'summary'].includes(mode);
+  const gpuUnavailable = needsSpeech && document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
+  const hasVideo = [...files.values()].some((file) => /\.(mp4|m4v|mov|mkv|avi|webm)$/i.test(file.name));
+  const supportedMode = ['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(mode);
   const checks = [
     { label: `${files.size} gravação${files.size === 1 ? '' : 'ões'} selecionada${files.size === 1 ? '' : 's'}`, ok: files.size > 0 },
     { label: outputSelected ? 'Pasta de saída escolhida' : 'Escolha a pasta de saída', ok: outputSelected },
-    { label: capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: Boolean(capabilities.transcriptionReady) },
+    { label: !needsSpeech ? 'Capturas não precisam do mecanismo de fala' : capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: !needsSpeech || Boolean(capabilities.transcriptionReady) },
+    { label: mode !== 'screenshots' || hasVideo ? 'Tipo de arquivo adequado' : 'Selecione pelo menos um arquivo de vídeo', ok: mode !== 'screenshots' || hasVideo },
     { label: !llmMode ? 'O resultado escolhido não precisa do Gemma nem de API' : selectedLlmBackend() === 'remote' ? (remoteAiConfig.configured ? `API remota configurada: ${remoteAiConfig.providerName}` : 'Configure uma API remota') : (capabilities.localLlm?.ready ? 'Gemma local e runtime instalados' : 'Instale o Gemma e o runtime local'), ok: !llmMode || Boolean(selectedLlmReady) },
-    { label: document.querySelector('#device').value !== 'cuda' ? 'Dispositivo de fala disponível' : 'CUDA NVIDIA disponível', ok: !gpuUnavailable },
+    { label: !needsSpeech ? 'Dispositivo de fala não necessário' : document.querySelector('#device').value !== 'cuda' ? 'Dispositivo de fala disponível' : 'CUDA NVIDIA disponível', ok: !gpuUnavailable },
     { label: supportedMode ? 'Tipo de resultado disponível' : 'Este tipo de resultado ainda está em desenvolvimento', ok: supportedMode },
     { label: llmInstalling ? 'Aguarde o fim da preparação do modelo' : 'Nenhum download de modelo em andamento', ok: !llmInstalling },
   ];
@@ -116,11 +140,12 @@ function updateAction() {
   const guidance = [];
   if (!files.size) guidance.push({ message: 'Adicione pelo menos um áudio ou vídeo.', step: 1, action: 'Abrir Gravações' });
   if (!outputSelected) guidance.push({ message: 'Escolha a pasta de destino dos arquivos gerados.', step: 1, action: 'Escolher destino' });
-  if (!capabilities.transcriptionReady) guidance.push({ message: 'O Gemma só limpa ou resume texto; para transcrever o áudio também é necessário o Whisper. Execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo. Para configurar NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.', step: 3, action: 'Ver Recursos' });
+  if (needsSpeech && !capabilities.transcriptionReady) guidance.push({ message: 'Para transcrever áudio também é necessário o Whisper. Execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.', step: 3, action: 'Ver Recursos' });
+  if (mode === 'screenshots' && !hasVideo) guidance.push({ message: 'O modo Capturas precisa de uma gravação com vídeo.', step: 1, action: 'Escolher vídeo' });
   if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'local') guidance.push({ message: 'O modo escolhido precisa do Gemma e do runtime local. Em Recursos, prepare o modelo; se acabou de baixá-lo e o estado não atualizou, reinicie o aplicativo.', step: 3, action: 'Abrir Recursos' });
   if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'remote') guidance.push({ message: 'O modo escolhido precisa de uma API. Em Recursos, configure provedor, modelo e chave; o envio de texto pede confirmação antes de cada tarefa.', step: 3, action: 'Configurar API' });
   if (gpuUnavailable) guidance.push({ message: 'CUDA não está disponível. Em Recursos, escolha Automático ou CPU, ou instale os componentes NVIDIA.', step: 3, action: 'Ajustar dispositivo' });
-  if (!supportedMode) guidance.push({ message: 'Este modo ainda não está conectado. Escolha Transcrição, Transcrição limpa ou Resumo e pautas.', step: 2, action: 'Escolher resultado' });
+  if (!supportedMode) guidance.push({ message: 'Escolha um tipo de resultado válido.', step: 2, action: 'Escolher resultado' });
   if (llmInstalling) guidance.push({ message: 'Aguarde o download e a preparação do modelo terminarem.', step: 3, action: 'Ver progresso' });
   help.replaceChildren(...guidance.map((item) => {
     const row = document.createElement('div');
@@ -137,15 +162,17 @@ function updateAction() {
   }));
   const engineStatus = document.querySelector('#speech-engine-status');
   const engineHelp = document.querySelector('#speech-engine-help');
-  engineStatus.classList.toggle('engine-ready', Boolean(capabilities.transcriptionReady));
-  engineStatus.classList.toggle('engine-missing', !capabilities.transcriptionReady);
-  engineStatus.textContent = capabilities.transcriptionReady ? 'Reconhecimento de fala: pronto' : 'Reconhecimento de fala: ainda não instalado ou não detectado';
-  engineHelp.textContent = capabilities.transcriptionReady
+  engineStatus.classList.toggle('engine-ready', !needsSpeech || Boolean(capabilities.transcriptionReady));
+  engineStatus.classList.toggle('engine-missing', needsSpeech && !capabilities.transcriptionReady);
+  engineStatus.textContent = !needsSpeech ? 'Reconhecimento de fala: não necessário para capturas' : capabilities.transcriptionReady ? 'Reconhecimento de fala: pronto' : 'Reconhecimento de fala: ainda não instalado ou não detectado';
+  engineHelp.textContent = !needsSpeech
+    ? 'As imagens são extraídas localmente do vídeo, sem transcrição e sem modelo de linguagem.'
+    : capabilities.transcriptionReady
     ? 'O motor Whisper está pronto. A transcrição de áudio/vídeo é local e usa o mecanismo indicado abaixo.'
-    : 'O Gemma já carregado é independente do Whisper. Para iniciar qualquer processamento, instale o mecanismo de fala com .\\scripts\\setup-local.ps1 e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
+    : 'O Gemma já carregado é independente do Whisper. Para transcrever, instale o mecanismo de fala com .\\scripts\\setup-local.ps1 e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
   document.querySelector('#review-summary').textContent = `Resultado: ${mode === 'clean' ? 'Transcrição limpa' : mode === 'summary' ? 'Resumo e pautas' : mode === 'complete' ? 'Completo' : mode === 'screenshots' ? 'Capturas da apresentação' : 'Transcrição'} · ${files.size} arquivo(s) · destino: ${outputSelected ? outputName.textContent : 'não escolhido'}.`;
   const gpu = capabilities.gpuName || 'GPU NVIDIA não identificada';
-  const speechPlan = document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
+  const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
   const languagePlan = !llmMode ? 'não necessária' : selectedLlmBackend() === 'remote' ? `API remota: ${remoteAiConfig.providerName || 'a configurar'}` : document.querySelector('#llm-device').value === 'cpu' ? 'CPU' : `Vulkan automático: ${capabilities.gpuName || 'GPU se detectada'}, ou CPU`;
   document.querySelector('#review-hardware').textContent = `Dispositivos planejados — Fala: ${speechPlan}. IA: ${languagePlan}. O uso efetivo aparece durante o processo.`;
   const activePage = currentWizardStep === 4;
@@ -269,7 +296,7 @@ chooseFiles.addEventListener('click', async () => {
     const selected = await window.localApp.selectMedia();
     for (const file of selected) files.set(file.id, file);
     renderFiles();
-    updateAction();
+    updateLlmBackendPanels();
   } catch {
     wizardFeedback.textContent = 'Não foi possível abrir o seletor. Tente novamente; nenhum arquivo foi enviado.';
   } finally {
@@ -298,7 +325,7 @@ chooseOutput.addEventListener('click', async () => {
 for (const option of modeOptions) {
   option.addEventListener('change', () => {
     for (const item of modeOptions) item.classList.toggle('selected', item.querySelector('input').checked);
-    updateAction();
+    updateLlmBackendPanels();
   });
 }
 
@@ -353,9 +380,12 @@ document.querySelector('#delete-remote-ai').addEventListener('click', async () =
   }
 });
 
-document.querySelector('#join-timeline').disabled = true;
 document.querySelector('#device').addEventListener('change', updateAction);
 document.querySelector('#llm-device').addEventListener('change', updateAction);
+
+function speechShare() {
+  return selectedMode() === 'transcript' ? 100 : selectedMode() === 'complete' ? 55 : 70;
+}
 
 window.localApp.onTranscriptionProgress((event) => {
   progressPanel.hidden = false;
@@ -370,15 +400,15 @@ window.localApp.onTranscriptionProgress((event) => {
     fileStartedAt = Date.now();
     speechPercent = 0;
     message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}…`;
-    bar.value = Math.round((event.index - 1) / event.count * (selectedMode() === 'transcript' ? 100 : 70));
+    bar.value = Math.round((event.index - 1) / event.count * speechShare());
   }
   if (event.type === 'progress') {
     speechPercent = event.percent;
     message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}… ${event.percent}%`;
-    bar.value = Math.round(((event.index - 1) + event.percent / 100) / event.count * (selectedMode() === 'transcript' ? 100 : 70));
+    bar.value = Math.round(((event.index - 1) + event.percent / 100) / event.count * speechShare());
   }
   if (event.type === 'speech-complete') {
-    bar.value = 70;
+    bar.value = speechShare();
     message.textContent = 'Transcrição concluída. Preparando a análise.';
   }
   if (event.type === 'analysis-loading') {
@@ -395,9 +425,24 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'analysis-progress') {
     analysisCompleted = event.completed;
     analysisTotal = event.total;
-    bar.value = 70 + Math.round(30 * event.completed / Math.max(1, event.total));
+    bar.value = speechShare() + Math.round((selectedMode() === 'complete' ? 35 : 30) * event.completed / Math.max(1, event.total));
     message.textContent = `Análise: etapa ${event.completed} de ${event.total} concluída.`;
   }
+  if (event.type === 'visual-start') {
+    progressPhase = 'visual';
+    visualStartedAt = Date.now();
+    visualPercent = 0;
+    bar.value = selectedMode() === 'complete' ? 90 : 0;
+    message.textContent = 'Extraindo capturas e montando o documento…';
+  }
+  if (event.type === 'visual-progress') {
+    progressPhase = 'visual';
+    if (!visualStartedAt) visualStartedAt = Date.now();
+    visualPercent = Math.min(100, Math.round(((event.index - 1) + event.seconds / Math.max(event.duration, 0.1)) / event.count * 100));
+    bar.value = Math.round((selectedMode() === 'complete' ? 90 : 0) + visualPercent * (selectedMode() === 'complete' ? 10 : 1));
+    message.textContent = `Capturando imagens da gravação ${event.index} de ${event.count}… ${visualPercent}%`;
+  }
+  if (event.type === 'capture-complete') message.textContent = `Imagens da gravação ${event.index} de ${event.count} salvas. Total: ${event.captures}.`;
   if (event.type === 'device-info' && event.phase === 'language') {
     document.querySelector('#language-device-flag').textContent = event.device === 'gpu' ? `Gemma: GPU ${event.gpuName || 'Vulkan'} (${event.offloadedLayers} camadas)` : event.device === 'cpu' ? 'Gemma: CPU' : 'Gemma: uso de GPU não confirmado';
   }
@@ -483,24 +528,26 @@ startButton.addEventListener('click', async () => {
   if (startButton.disabled) return;
   isRunning = true;
   jobStartedAt = Date.now();
-  progressPhase = 'speech';
+  progressPhase = selectedMode() === 'screenshots' ? 'visual' : 'speech';
   fileStartedAt = 0;
   analysisStartedAt = 0;
   speechPercent = 0;
   analysisCompleted = 0;
   analysisTotal = 0;
+  visualStartedAt = selectedMode() === 'screenshots' ? Date.now() : 0;
+  visualPercent = 0;
   jobErrorMessage = null;
   startButton.disabled = true;
   chooseFiles.disabled = true;
   chooseOutput.disabled = true;
   installLlmButton.disabled = true;
   startButton.textContent = 'Processando…';
-  wizardFeedback.textContent = selectedMode() === 'clean' ? 'Transcrevendo e limpando…' : selectedMode() === 'summary' ? 'Transcrevendo e preparando pautas…' : 'Transcrição em andamento…';
+  wizardFeedback.textContent = selectedMode() === 'clean' ? 'Transcrevendo e limpando…' : selectedMode() === 'summary' ? 'Transcrevendo e preparando pautas…' : selectedMode() === 'screenshots' ? 'Extraindo capturas…' : selectedMode() === 'complete' ? 'Preparando relatório completo…' : 'Transcrição em andamento…';
   progressPanel.hidden = false;
-  document.querySelector('#progress-message').textContent = 'Preparando o modelo local…';
+  document.querySelector('#progress-message').textContent = selectedMode() === 'screenshots' ? 'Abrindo vídeo para extrair imagens…' : 'Preparando o modelo de fala…';
   document.querySelector('#progress-bar').value = 0;
-  document.querySelector('#speech-device-flag').textContent = 'Fala: detectando dispositivo…';
-  document.querySelector('#language-device-flag').textContent = selectedMode() === 'transcript' ? 'IA: não necessária' : selectedLlmBackend() === 'remote' ? 'IA: remota, aguardando' : 'Gemma: aguardando';
+  document.querySelector('#speech-device-flag').textContent = selectedMode() === 'screenshots' ? 'Capturas: CPU' : 'Fala: detectando dispositivo…';
+  document.querySelector('#language-device-flag').textContent = ['transcript', 'screenshots'].includes(selectedMode()) ? 'IA: não necessária' : selectedLlmBackend() === 'remote' ? 'IA: remota, aguardando' : 'Gemma: aguardando';
   updateTiming();
   renderFiles();
   updateAction();
@@ -513,6 +560,7 @@ startButton.addEventListener('click', async () => {
       model: document.querySelector('#model').value,
       language: document.querySelector('#language').value,
       llmDevice: document.querySelector('#llm-device').value,
+      joinTimeline: document.querySelector('#join-timeline').checked,
     });
     if (result?.canceled) {
       progressPhase = 'canceled';

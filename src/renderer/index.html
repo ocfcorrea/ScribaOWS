@@ -71,15 +71,15 @@
           <span class="radio-mark"></span>
           <span class="mode-text"><strong>Resumo e pautas</strong><span>Organiza assuntos, explicações, perguntas e próximos passos com timestamps.</span><em>Gemma local ou API remota configurada</em></span>
         </label>
-        <label class="mode-option mode-option-unavailable">
-          <input type="radio" name="mode" value="screenshots" disabled>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="screenshots">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Capturas da apresentação</strong><span>Extrai mudanças de slides/compartilhamento e salva os quadros no disco.</span><em>Em desenvolvimento</em></span>
+          <span class="mode-text"><strong>Capturas da apresentação</strong><span>Extrai mudanças visuais e salva imagens com timestamps. Precisa de vídeo.</span><em>Processamento local; sem chave de IA</em></span>
         </label>
-        <label class="mode-option mode-option-wide mode-option-unavailable">
-          <input type="radio" name="mode" value="complete" disabled>
+        <label class="mode-option mode-option-wide">
+          <input type="radio" name="mode" value="complete">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Completo</strong><span>Relatório, transcrição com timestamps, imagens intercaladas e DOCX com sumário automático do Word.</span><em>Em desenvolvimento — ainda não pode ser iniciado</em></span>
+          <span class="mode-text"><strong>Completo</strong><span>Resumo, transcrição original intercalada com capturas, versão limpa e DOCX com sumário do Word.</span><em>Fala local; Gemma local ou API para texto; capturas locais</em></span>
         </label>
       </div>
       <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala roda localmente e não exige chave. Para limpeza e resumo, escolha Gemma local ou configure API OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API ou endpoint compatível. Na API remota, somente o texto transcrito é enviado após confirmação.</span></div>
@@ -95,7 +95,7 @@
         <label class="field"><span>Modelo de fala</span><select id="model"><option value="small" selected>Small — equilibrado</option><option value="medium">Medium — maior uso de memória</option><option value="large-v3-turbo">Large v3 Turbo — melhor qualidade, mais recursos</option><option value="base">Base — menor</option></select></label>
         <label class="field"><span>Idioma falado</span><select id="language"><option value="auto" selected>Detectar automaticamente</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
         <label class="field"><span>Modelo Gemma</span><select id="llm-device"><option value="auto" selected>Automático (Vulkan se disponível)</option><option value="cpu">Somente CPU</option></select></label>
-        <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>Será habilitado no modo completo; a transcrição atual mantém um arquivo de saída por gravação.</small></span></label>
+        <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked disabled><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>No DOCX completo, os timestamps da segunda gravação continuam após o fim da primeira.</small></span></label>
       </div>
       <div id="speech-engine-status" class="engine-status" role="status">Verificando o mecanismo de reconhecimento de fala…</div>
       <p id="speech-engine-help" class="engine-help">O Gemma cria limpeza e resumo. A transcrição da fala depende também do mecanismo local Whisper, que é um componente separado.</p>
@@ -109,7 +109,7 @@
         <div class="llm-setup-copy"><strong>Modelo de linguagem local (Gemma 4 E2B Q4)</strong><span id="llm-status">Ainda não instalado. Download opcional de aproximadamente 3,4 GB; não requer chave de API.</span></div>
         <button id="install-llm" class="button button-small" type="button">Preparar modelo local</button>
       </div>
-      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com 2 GB de VRAM, o modelo pode dividir o trabalho entre GPU e memória RAM/CPU, com desempenho menor; recomenda-se ao menos 8 GB de RAM. Gemma habilita limpeza e resumo locais; capturas e DOCX completo seguem em desenvolvimento.</p>
+      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com pouca VRAM, Gemma pode dividir o trabalho entre GPU e CPU. O modo Completo gera capturas e Word localmente; a IA de texto recebe apenas a transcrição quando a opção remota for escolhida.</p>
       <div id="remote-model-panel" class="remote-model-panel" hidden>
         <div class="remote-fields">
           <label class="field"><span>Provedor de IA</span><select id="remote-provider"><option value="openai">OpenAI API (modelos ChatGPT)</option><option value="anthropic">Anthropic API (Claude)</option><option value="gemini">Google AI Studio (Gemini)</option><option value="deepseek">DeepSeek API</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="opencode">OpenCode Console API</option><option value="custom">Outro endpoint compatível</option></select></label>
