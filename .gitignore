@@ -83,3 +83,5 @@ coverage/
 !requirements-gpu.txt
 screenshots/
 captures/
+capturas_*/
+capturas_*.json

@@ -13,7 +13,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 - Renderer não possui conexão de rede; a CSP bloqueia conexões e conteúdo remoto.
 - Motor local faster-whisper, modo de transcrição e TXT com timestamps estão implementados. O uso exige instalar o ambiente pelo script local.
 - Modelos baixam apenas após confirmação e ficam em diretório de dados do aplicativo; não se enviam mídias.
-- Transcrição limpa e resumo/pautas rodam com Gemma local ou API remota configurada; consentimento obrigatório por job remoto. Captura de slides e DOCX ainda não estão integrados.
+- Transcrição limpa e resumo/pautas rodam com Gemma local ou API remota configurada; consentimento obrigatório por job remoto. Capturas e DOCX completo estão integrados, sem OCR ou análise semântica das imagens.
 
 ## Pipeline atual de transcrição
 
@@ -29,17 +29,15 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 1. O modo limpo ou resumo começa pela transcrição local do áudio.
 2. O usuário escolhe Gemma local ou API remota previamente configurada.
 3. No modo local, o Python encerra para liberar VRAM; Node inicia `llama-server` em loopback e envia trechos de texto via API local.
-4. No modo remoto, um diálogo nativo pede autorização por tarefa; Node envia apenas os trechos de texto e prompts a um endpoint HTTPS fixo Groq/OpenRouter.
+4. No modo remoto, um diálogo nativo pede autorização por tarefa; Node envia apenas os trechos de texto e prompts ao provedor HTTPS configurado.
 5. A análise é gravada em TXT/Markdown na pasta de saída. Transcrição e caminhos não passam pelo renderer.
 
-## Pipeline planejado — captura e documento completo
+## Pipeline atual — captura e documento completo
 
-1. Extrair áudio e quadros com ferramenta local.
-2. Detectar mudanças de slide e eliminar capturas duplicadas por análise local.
-3. Se solicitado, enviar somente texto ou quadros ao modelo de linguagem/visão que o usuário selecionar; alternativa local deve ser oferecida.
-4. Montar resumo e relatório completos.
-5. Gerar DOCX com capturas, timestamps, estilos de títulos e campo TOC nativo.
-6. Salvar arquivos de trabalho/resultados conforme opção de retenção e limpar apenas temporários pertencentes ao job.
+1. O worker visual amostra o vídeo localmente, compara quadros e salva JPEG com timestamps e manifesto JSON.
+2. No modo Completo, a transcrição e a análise textual são produzidas primeiro; o worker de relatório lê os resultados da pasta local.
+3. O DOCX inclui ata textual, transcrição original intercalada com capturas, versão limpa, estilos de títulos e campo de sumário nativo do Word.
+4. As capturas não passam por OCR nem por modelo de visão. O relatório não afirma conteúdo que apareça apenas na tela.
 
 ## Componentes
 
