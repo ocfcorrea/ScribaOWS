@@ -23,7 +23,7 @@ O arquivo `dist/ScribaOWS 0.1.0.appx` contém Electron e um worker Python para f
 .\scripts\build-windows.ps1 -Store -StoreIdentityName 'NOME_EXATO' -StorePublisher 'CN=EDITOR_EXATO'
 ```
 
-3. Antes de submeter, substitua os ícones de exemplo do AppX por artes do ScribaOWS nas dimensões exigidas: `StoreLogo.png` 50×50, `Square44x44Logo.png` 44×44, `Square150x150Logo.png` 150×150 e `Wide310x150Logo.png` 310×150. O `electron-builder` usa imagens genéricas quando esses arquivos não existem. Os ícones atuais do EXE e da interface já são os do produto.
+3. Antes de submeter, crie `build/appx/` com artes do ScribaOWS nas dimensões exigidas: `StoreLogo.png` 50×50, `Square44x44Logo.png` 44×44, `Square150x150Logo.png` 150×150 e `Wide310x150Logo.png` 310×150. O `electron-builder` usa imagens genéricas quando esses arquivos não existem. Os ícones atuais do EXE e da interface já são os do produto.
 4. Revise o [[Checklist de lançamento]] e o [[Inventário de licenças]]. Execute o Windows App Certification Kit e teste o pacote em uma instalação limpa, inclusive downloads, execução do worker, gravações sintéticas, cancelamento e DOCX. Confirme com a certificação da Store se o download opcional do runtime `llama.cpp` é aceito. O build local comprova a criação do AppX e os diagnósticos do worker; não comprova aprovação pela Store nem instalação de um pacote assinado.
 5. Faça a submissão manual no Partner Center. Nenhum script deste repositório envia artefatos ou configura publicação automática.
 
