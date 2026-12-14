@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('localApp', Object.freeze({
   forgetMedia: (id) => ipcRenderer.invoke('media:forget', id),
   clearMedia: () => ipcRenderer.invoke('media:clear'),
   selectOutput: () => ipcRenderer.invoke('output:select'),
+  promptCompletedOutput: () => ipcRenderer.invoke('output:completion-prompt'),
   getCapabilities: () => ipcRenderer.invoke('app:capabilities'),
   getDiagnostics: () => ipcRenderer.invoke('app:diagnostics'),
   listOpenCodeModels: () => ipcRenderer.invoke('remote-ai:opencode-models'),

@@ -4,7 +4,7 @@ const { createServer } = require('node:net');
 const dns = require('node:dns/promises');
 const https = require('node:https');
 const net = require('node:net');
-const { safeStorage } = require('electron');
+const { safeStorage, shell } = require('electron');
 const fs = require('node:fs/promises');
 const { existsSync, mkdirSync } = require('node:fs');
 const path = require('node:path');
@@ -41,6 +41,7 @@ function launchWorker(kind, args, options = {}) {
 }
 const selectedPaths = new Map();
 let outputPath = null;
+let lastCompletedOutputPath = null;
 let modelDirectory = null;
 let languageModelDirectory = null;
 let runtimeDirectory = null;
@@ -469,6 +470,8 @@ function createWindow() {
     },
   });
 
+  mainWindow.setMenu(null);
+
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(`${trustedOrigin}/`)) event.preventDefault();
@@ -545,6 +548,7 @@ ipcMain.handle('media:clear', (event) => {
 
 ipcMain.handle('output:select', async (event) => {
   assertTrustedSender(event);
+  if (transcriptionRunning) throw new Error('Aguarde o processamento terminar antes de mudar a pasta de saída.');
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Escolha onde salvar os resultados',
     properties: ['openDirectory', 'createDirectory'],
@@ -554,6 +558,27 @@ ipcMain.handle('output:select', async (event) => {
   if (!(await fs.stat(selected)).isDirectory()) throw new Error('O destino escolhido precisa ser uma pasta ou a raiz de uma unidade.');
   outputPath = selected;
   return path.basename(selected) || path.parse(selected).root;
+});
+
+ipcMain.handle('output:completion-prompt', async (event) => {
+  assertTrustedSender(event);
+  const directory = lastCompletedOutputPath;
+  if (!directory || !(await fs.stat(directory).then((stat) => stat.isDirectory(), () => false))) {
+    throw new Error('A pasta do último resultado não está mais disponível.');
+  }
+  const choice = await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Processamento concluído',
+    message: 'Os arquivos foram gerados com sucesso.',
+    detail: 'Deseja abrir a pasta onde os resultados foram salvos?',
+    buttons: ['Abrir pasta', 'Fechar'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (choice.response !== 0) return { opened: false };
+  const error = await shell.openPath(directory);
+  if (error) throw new Error('O processamento terminou, mas não foi possível abrir a pasta de saída.');
+  return { opened: true };
 });
 
 ipcMain.handle('app:capabilities', async (event) => {
@@ -1012,6 +1037,9 @@ ipcMain.handle('transcription:start', async (event, options) => {
   assertTrustedSender(event);
   if (transcriptionRunning) throw new Error('Já existe um processamento em andamento.');
   const job = { cancelled: false, controller: new AbortController() };
+  const jobOutputPath = outputPath;
+  let completedSuccessfully = false;
+  lastCompletedOutputPath = null;
   activeJob = job;
   transcriptionRunning = true;
   let remoteConfig = null;
@@ -1078,6 +1106,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
       const report = await runReportWorker(reportArgs);
       throwIfCanceled(job);
       sendProgress({ type: 'complete', count: report.captures, message: `${report.captures} capturas salvas na pasta de saída.` });
+      completedSuccessfully = true;
       return { completed: true, captures: report.captures };
     }
     const gpuName = await detectedGpuName();
@@ -1181,6 +1210,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
         sendProgress({ type: 'complete', count: transcriptPaths.length, message: `Relatório Word concluído com ${report.captures} capturas.` });
       } else sendProgress({ type: 'complete', count: transcriptPaths.length, message: options.mode === 'clean' ? 'Transcrições limpas concluídas.' : 'Resumos e pautas concluídos.' });
     }
+    completedSuccessfully = true;
     return { completed: true, count: inputPaths.length };
   } catch (error) {
     if (job.cancelled) {
@@ -1202,12 +1232,14 @@ ipcMain.handle('transcription:start', async (event, options) => {
     if (remoteConfig) remoteConfig.apiKey = '';
     if (activeJob === job) activeJob = null;
     transcriptionRunning = false;
+    if (completedSuccessfully) lastCompletedOutputPath = jobOutputPath;
   }
 });
 
 app.on('window-all-closed', () => {
   selectedPaths.clear();
   outputPath = null;
+  lastCompletedOutputPath = null;
   if (process.platform !== 'darwin') app.quit();
 });
 

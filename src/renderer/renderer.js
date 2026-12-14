@@ -807,6 +807,7 @@ startButton.addEventListener('click', async () => {
   updateTiming();
   renderFiles();
   updateAction();
+  let completedSuccessfully = false;
   try {
     const result = await window.localApp.startTranscription({
       ids: [...files.keys()],
@@ -821,6 +822,7 @@ startButton.addEventListener('click', async () => {
       exportSubtitles: document.querySelector('#export-subtitles').checked,
       reviewTranscript: document.querySelector('#review-transcript').checked,
     });
+    completedSuccessfully = result?.completed === true;
     if (result?.canceled) {
       progressPhase = 'canceled';
       document.querySelector('#progress-message').textContent = result.message || (result.interrupted
@@ -844,6 +846,12 @@ startButton.addEventListener('click', async () => {
     chooseFiles.disabled = false;
     chooseOutput.disabled = false;
     startButton.innerHTML = 'Iniciar processamento <span aria-hidden="true">→</span>';
+    if (completedSuccessfully) {
+      try { await window.localApp.promptCompletedOutput(); }
+      catch (error) {
+        document.querySelector('#progress-message').textContent = `Processamento concluído. ${readableIpcError(error, 'Não foi possível abrir a pasta de saída.')}`;
+      }
+    }
     renderFiles();
     updateAction();
   }

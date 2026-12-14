@@ -6,7 +6,7 @@ const Module = require('node:module');
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
 
-test('interrompe um worker de capturas e devolve estado cancelado', async () => {
+test('abre a pasta somente após um processamento concluído', async () => {
   const buildRoot = path.resolve(__dirname, '..', '.build');
   fs.mkdirSync(buildRoot, { recursive: true });
   const testRoot = fs.mkdtempSync(path.join(buildRoot, 'cancel-test-'));
@@ -16,6 +16,10 @@ test('interrompe um worker de capturas e devolve estado cancelado', async () => 
   fs.mkdirSync(outputDir);
 
   const handlers = new Map();
+  const openedDirectories = [];
+  const completionDialogs = [];
+  let completeNextJob = false;
+  let completionChoice = 0;
   let workerStarted;
   const started = new Promise((resolve) => { workerStarted = resolve; });
   const app = {
@@ -26,7 +30,11 @@ test('interrompe um worker de capturas e devolve estado cancelado', async () => 
   };
   const electron = {
     app, safeStorage: {}, BrowserWindow: class {},
-    dialog: { showOpenDialog: async (_window, options) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? [outputDir] : [mediaPath] }) },
+    dialog: {
+      showOpenDialog: async (_window, options) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? [outputDir] : [mediaPath] }),
+      showMessageBox: async (_window, options) => { completionDialogs.push(options); return { response: completionChoice }; },
+    },
+    shell: { openPath: async (directory) => { openedDirectories.push(directory); return ''; } },
     ipcMain: { handle(name, handler) { handlers.set(name, handler); } },
     protocol: { registerSchemesAsPrivileged() {} },
     session: {},
@@ -50,7 +58,12 @@ test('interrompe um worker de capturas e devolve estado cancelado', async () => 
           child.exitCode = 0;
           child.emit('close', 0);
         });
-      } else if (args.includes('screenshots')) queueMicrotask(workerStarted);
+      } else if (args.includes('screenshots')) queueMicrotask(() => {
+        if (!completeNextJob) return workerStarted();
+        child.stdout.write('{"type":"result","captures":1}\n');
+        child.exitCode = 0;
+        child.emit('close', 0);
+      });
       return child;
     } };
     return originalLoad.call(this, request, parent, isMain);
@@ -65,6 +78,18 @@ test('interrompe um worker de capturas e devolve estado cancelado', async () => 
     await started;
     assert.deepEqual(handlers.get('transcription:cancel')(event), { accepted: true });
     assert.deepEqual(await job, { canceled: true, interrupted: true });
+    await assert.rejects(handlers.get('output:completion-prompt')(event), /não está mais disponível/);
+    assert.equal(completionDialogs.length, 0);
+
+    completeNextJob = true;
+    assert.deepEqual(await handlers.get('transcription:start')(event, { mode: 'screenshots', ids: [media[0].id] }), { completed: true, captures: 1 });
+    assert.deepEqual(await handlers.get('output:completion-prompt')(event), { opened: true });
+    assert.deepEqual(openedDirectories, [outputDir]);
+    assert.deepEqual(completionDialogs[0].buttons, ['Abrir pasta', 'Fechar']);
+
+    completionChoice = 1;
+    assert.deepEqual(await handlers.get('output:completion-prompt')(event), { opened: false });
+    assert.deepEqual(openedDirectories, [outputDir]);
   } finally {
     Module._load = originalLoad;
     assert.equal(path.dirname(testRoot), buildRoot);
