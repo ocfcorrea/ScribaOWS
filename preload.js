@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('localApp', Object.freeze({
   deleteRemoteAiConfig: () => ipcRenderer.invoke('remote-ai:delete'),
   installLocalLanguageModel: () => ipcRenderer.invoke('llm:install'),
   startTranscription: (options) => ipcRenderer.invoke('transcription:start', options),
+  cancelTranscription: () => ipcRenderer.invoke('transcription:cancel'),
   onTranscriptionProgress: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('transcription:progress', listener);

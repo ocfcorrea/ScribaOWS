@@ -31,6 +31,7 @@ let runtimeDirectory = null;
 let aiConfigPath = null;
 let mainWindow = null;
 let transcriptionRunning = false;
+let activeJob = null;
 let languageModelInstalling = false;
 let activeWorker = null;
 let activeLanguageServer = null;
@@ -74,6 +75,10 @@ function sendProgress(payload) {
 
 function sendLlmProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('llm:progress', payload);
+}
+
+function throwIfCanceled(job) {
+  if (job.cancelled) throw new Error('Processamento interrompido pelo usuário.');
 }
 
 function languageRuntimeEnvironment() {
@@ -204,16 +209,17 @@ function openCodeEndpoint(protocol) {
   return 'https://opencode.ai/inference/openai/v1/chat/completions';
 }
 
-async function postCustomEndpoint(rawEndpoint, headers, body) {
+async function postCustomEndpoint(rawEndpoint, headers, body, signal) {
   const url = new URL(validateCustomEndpoint(rawEndpoint));
   const addresses = await dns.lookup(url.hostname, { all: true, verbatim: true });
+  if (signal?.aborted) throw new Error('Processamento interrompido pelo usuário.');
   if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
     throw new Error('O endpoint personalizado resolve para endereço não público e foi bloqueado.');
   }
   const selected = addresses[0];
   return new Promise((resolve, reject) => {
     const request = https.request(url, {
-      method: 'POST', headers, timeout: 180000, maxHeaderSize: 16384, autoSelectFamily: false,
+      method: 'POST', headers, timeout: 180000, maxHeaderSize: 16384, autoSelectFamily: false, signal,
       lookup: (_hostname, _options, callback) => callback(null, selected.address, selected.family),
     }, (response) => {
       if (response.statusCode >= 300 && response.statusCode < 400) {
@@ -645,7 +651,7 @@ async function chooseLoopbackPort() {
   return port;
 }
 
-async function startLanguageServer(device) {
+async function startLanguageServer(device, job) {
   const executable = path.join(runtimeDirectory, 'llama', 'llama-server.exe');
   const modelPath = path.join(languageModelDirectory, LOCAL_LLM.modelFile);
   const port = await chooseLoopbackPort();
@@ -683,6 +689,7 @@ async function startLanguageServer(device) {
   child.once('error', () => { processError = true; });
   const baseUrl = `http://127.0.0.1:${port}`;
   for (let attempt = 0; attempt < 600; attempt += 1) {
+    if (job.cancelled) { child.kill(); throwIfCanceled(job); }
     if (processError || child.exitCode !== null) throw new Error('O runtime local do Gemma não iniciou. Confira os arquivos e o driver Vulkan.');
     try {
       const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2500) });
@@ -714,7 +721,7 @@ async function stopLanguageServer(server) {
   if (activeLanguageServer === server.child) activeLanguageServer = null;
 }
 
-async function queryLanguageModel(server, system, user, maxTokens = 1200) {
+async function queryLanguageModel(server, system, user, maxTokens = 1200, signal) {
   const response = await fetch(`${server.baseUrl}/v1/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${server.apiKey}` },
@@ -726,7 +733,7 @@ async function queryLanguageModel(server, system, user, maxTokens = 1200) {
       chat_template_kwargs: { enable_thinking: false },
       stream: false,
     }),
-    signal: AbortSignal.timeout(30 * 60 * 1000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30 * 60 * 1000)]) : AbortSignal.timeout(30 * 60 * 1000),
   });
   if (!response.ok) throw new Error(`O modelo local retornou erro HTTP ${response.status}.`);
   const result = await response.json();
@@ -740,7 +747,7 @@ async function queryLanguageModel(server, system, user, maxTokens = 1200) {
   return text.trim();
 }
 
-async function queryRemoteLanguageModel(config, system, user, maxTokens = 1200) {
+async function queryRemoteLanguageModel(config, system, user, maxTokens = 1200, signal) {
   const provider = REMOTE_PROVIDERS[config.provider];
   let endpoint = config.provider === 'custom' ? validateCustomEndpoint(config.endpoint) : config.provider === 'opencode' ? config.endpoint : provider.endpoint;
   let headers = { 'Content-Type': 'application/json' };
@@ -759,8 +766,8 @@ async function queryRemoteLanguageModel(config, system, user, maxTokens = 1200) 
   }
   const body = JSON.stringify(payload);
   const response = config.provider === 'custom'
-    ? await postCustomEndpoint(endpoint, headers, body)
-    : await fetch(endpoint, { method: 'POST', redirect: 'error', headers, body, signal: AbortSignal.timeout(3 * 60 * 1000) });
+    ? await postCustomEndpoint(endpoint, headers, body, signal)
+    : await fetch(endpoint, { method: 'POST', redirect: 'error', headers, body, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(3 * 60 * 1000)]) : AbortSignal.timeout(3 * 60 * 1000) });
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) throw new Error('O provedor recusou a chave ou o modelo configurado.');
     if (response.status === 429) throw new Error('O provedor aplicou limite de uso. Aguarde ou confira sua cota e cobrança.');
@@ -857,13 +864,30 @@ async function writeAnalysis(sourcePath, outputDirectory, mode, queryModel, mode
   return destination;
 }
 
+ipcMain.handle('transcription:cancel', (event) => {
+  assertTrustedSender(event);
+  if (!activeJob) return { accepted: false };
+  if (!activeJob.cancelled) {
+    activeJob.cancelled = true;
+    activeJob.controller.abort();
+    activeWorker?.kill();
+    activeLanguageServer?.kill();
+    sendProgress({ type: 'canceling', message: 'Interrompendo o processamento…' });
+  }
+  return { accepted: true };
+});
+
 ipcMain.handle('transcription:start', async (event, options) => {
   assertTrustedSender(event);
   if (transcriptionRunning) throw new Error('Já existe um processamento em andamento.');
+  const job = { cancelled: false, controller: new AbortController() };
+  activeJob = job;
+  transcriptionRunning = true;
+  let remoteConfig = null;
+  try {
   if (languageModelInstalling) throw new Error('Aguarde o fim do download do modelo local.');
   if (!options || !['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(options.mode)) throw new Error('Selecione um tipo de resultado válido.');
   const llmBackend = options.llmBackend === 'remote' ? 'remote' : 'local';
-  let remoteConfig = null;
   if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'local' && !(await localLlmState()).ready) {
     throw new Error('Prepare o Gemma local antes de usar a transcrição limpa ou o resumo.');
   }
@@ -893,6 +917,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
       remoteConfig.apiKey = '';
       return { canceled: true };
     }
+    throwIfCanceled(job);
   }
 
   if (options.mode !== 'screenshots') {
@@ -903,6 +928,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
   if (['screenshots', 'complete'].includes(options.mode) && !(await probeReportWorker())) {
     throw new Error('Instale os componentes de imagens e Word com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.');
   }
+  throwIfCanceled(job);
 
   if (options.mode !== 'screenshots' && !(await modelCacheExists(model))) {
     const confirmation = await dialog.showMessageBox(mainWindow, {
@@ -918,23 +944,27 @@ ipcMain.handle('transcription:start', async (event, options) => {
       if (remoteConfig) remoteConfig.apiKey = '';
       return { canceled: true };
     }
+    throwIfCanceled(job);
   }
 
-  transcriptionRunning = true;
   let languageServer = null;
   try {
     const reportArgs = ['--mode', options.mode === 'screenshots' ? 'screenshots' : 'complete', '--output-dir', outputPath];
     for (const inputPath of inputPaths) reportArgs.push('--input', inputPath);
     if (options.joinTimeline === true) reportArgs.push('--join-timeline');
     if (options.mode === 'screenshots') {
+      throwIfCanceled(job);
       const report = await runReportWorker(reportArgs);
+      throwIfCanceled(job);
       sendProgress({ type: 'complete', count: report.captures, message: `${report.captures} capturas salvas na pasta de saída.` });
       return { completed: true, captures: report.captures };
     }
     const gpuName = await detectedGpuName();
+    throwIfCanceled(job);
     const args = [workerPath, '--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
     for (const inputPath of inputPaths) args.push('--input', inputPath);
     const transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript');
+    throwIfCanceled(job);
     if (options.mode !== 'transcript') {
       const chunkCounts = await Promise.all(transcriptPaths.map(async (transcriptPath) => splitTranscript(await fs.readFile(transcriptPath, 'utf8')).length));
       const totalSteps = chunkCounts.reduce((sum, count) => sum + count * (options.mode === 'summary' ? 2 : options.mode === 'complete' ? 3 : 1), 0);
@@ -943,17 +973,19 @@ ipcMain.handle('transcription:start', async (event, options) => {
       let modelLabel;
       if (llmBackend === 'local') {
         sendProgress({ type: 'analysis-loading', message: 'A transcrição terminou. Iniciando o Gemma local.' });
-        languageServer = await startLanguageServer(llmDevice);
-        queryModel = (system, user, maxTokens) => queryLanguageModel(languageServer, system, user, maxTokens);
+        languageServer = await startLanguageServer(llmDevice, job);
+        queryModel = (system, user, maxTokens) => queryLanguageModel(languageServer, system, user, maxTokens, job.controller.signal);
         modelLabel = 'Gemma 4 local';
       } else {
         sendProgress({ type: 'status', message: `A transcrição terminou. Enviando texto a ${REMOTE_PROVIDERS[remoteConfig.provider].name}.` });
-        queryModel = (system, user, maxTokens) => queryRemoteLanguageModel(remoteConfig, system, user, maxTokens);
+        queryModel = (system, user, maxTokens) => queryRemoteLanguageModel(remoteConfig, system, user, maxTokens, job.controller.signal);
         modelLabel = `${REMOTE_PROVIDERS[remoteConfig.provider].name} (${remoteConfig.model})`;
       }
       sendProgress({ type: 'analysis-start', total: totalSteps });
       const trackedQuery = async (...queryArgs) => {
+        throwIfCanceled(job);
         const result = await queryModel(...queryArgs);
+        throwIfCanceled(job);
         completedSteps += 1;
         sendProgress({ type: 'analysis-progress', completed: completedSteps, total: totalSteps });
         return result;
@@ -961,26 +993,43 @@ ipcMain.handle('transcription:start', async (event, options) => {
       const cleanPaths = [];
       const summaryPaths = [];
       for (const transcriptPath of transcriptPaths) {
+        throwIfCanceled(job);
         if (options.mode === 'complete') cleanPaths.push(await writeAnalysis(transcriptPath, outputPath, 'clean', trackedQuery, modelLabel));
         if (options.mode !== 'complete') await writeAnalysis(transcriptPath, outputPath, options.mode, trackedQuery, modelLabel);
         else summaryPaths.push(await writeAnalysis(transcriptPath, outputPath, 'summary', trackedQuery, modelLabel));
+        throwIfCanceled(job);
       }
       if (options.mode === 'complete') {
+        throwIfCanceled(job);
         for (const transcriptPath of transcriptPaths) reportArgs.push('--transcript', transcriptPath);
         for (const cleanPath of cleanPaths) reportArgs.push('--clean', cleanPath);
         for (const summaryPath of summaryPaths) reportArgs.push('--summary', summaryPath);
         sendProgress({ type: 'visual-start', total: inputPaths.length });
         const report = await runReportWorker(reportArgs);
+        throwIfCanceled(job);
         sendProgress({ type: 'complete', count: transcriptPaths.length, message: `Relatório Word concluído com ${report.captures} capturas.` });
       } else sendProgress({ type: 'complete', count: transcriptPaths.length, message: options.mode === 'clean' ? 'Transcrições limpas concluídas.' : 'Resumos e pautas concluídos.' });
     }
     return { completed: true, count: inputPaths.length };
   } catch (error) {
+    if (job.cancelled) {
+      sendProgress({ type: 'canceled', message: 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.' });
+      return { canceled: true, interrupted: true };
+    }
     sendProgress({ type: 'error', message: error.message });
     throw error;
   } finally {
     await stopLanguageServer(languageServer);
+  }
+  } catch (error) {
+    if (job.cancelled) {
+      sendProgress({ type: 'canceled', message: 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.' });
+      return { canceled: true, interrupted: true };
+    }
+    throw error;
+  } finally {
     if (remoteConfig) remoteConfig.apiKey = '';
+    if (activeJob === job) activeJob = null;
     transcriptionRunning = false;
   }
 });

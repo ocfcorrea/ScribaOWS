@@ -15,6 +15,7 @@ const remoteModelPanel = document.querySelector('#remote-model-panel');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
 let outputSelected = false;
 let isRunning = false;
+let cancelRequested = false;
 let capabilities = { transcriptionReady: false, cudaAvailable: false };
 let llmInstalling = false;
 let llmReady = false;
@@ -513,6 +514,8 @@ window.localApp.onTranscriptionProgress((event) => {
   progressPanel.hidden = false;
   const message = document.querySelector('#progress-message');
   if (event.type === 'status') message.textContent = event.message;
+  if (event.type === 'canceling') message.textContent = event.message;
+  if (event.type === 'canceled') { progressPhase = 'canceled'; message.textContent = event.message; }
   if (event.device === 'cuda' || event.device === 'cpu') {
     document.querySelector('#speech-device-flag').textContent = event.device === 'cuda' ? `Fala: GPU ${event.gpuName || capabilities.gpuName || 'NVIDIA'}` : 'Fala: CPU';
   }
@@ -574,6 +577,27 @@ window.localApp.onTranscriptionProgress((event) => {
   }
   if (event.type === 'error') { progressPhase = 'failed'; jobErrorMessage = event.message; message.textContent = event.message; }
   updateTiming();
+});
+
+cancelButton.addEventListener('click', async () => {
+  if (!isRunning || cancelRequested) return;
+  cancelRequested = true;
+  cancelButton.disabled = true;
+  cancelButton.textContent = 'Interrompendo…';
+  document.querySelector('#progress-message').textContent = 'Interrompendo o processamento…';
+  try {
+    let accepted = false;
+    for (let attempt = 0; attempt < 10 && isRunning && !accepted; attempt += 1) {
+      accepted = Boolean((await window.localApp.cancelTranscription()).accepted);
+      if (!accepted) await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    if (!accepted && isRunning) throw new Error('Ainda não foi possível interromper. Tente novamente.');
+  } catch (error) {
+    cancelRequested = false;
+    cancelButton.disabled = false;
+    cancelButton.textContent = 'Interromper processo';
+    document.querySelector('#progress-message').textContent = error.message || 'Não foi possível interromper. Tente novamente.';
+  }
 });
 
 function showLanguageModelState(state) {
@@ -648,6 +672,7 @@ installLlmButton.addEventListener('click', async () => {
 startButton.addEventListener('click', async () => {
   if (startButton.disabled) return;
   configureProgressTimeline(selectedMode());
+  cancelRequested = false;
   isRunning = true;
   jobStartedAt = Date.now();
   progressPhase = selectedMode() === 'screenshots' ? 'visual' : 'speech';
@@ -663,6 +688,9 @@ startButton.addEventListener('click', async () => {
   chooseFiles.disabled = true;
   chooseOutput.disabled = true;
   installLlmButton.disabled = true;
+  cancelButton.hidden = false;
+  cancelButton.disabled = false;
+  cancelButton.textContent = 'Interromper processo';
   startButton.textContent = 'Processando…';
   wizardFeedback.textContent = selectedMode() === 'clean' ? 'Transcrevendo e limpando…' : selectedMode() === 'summary' ? 'Transcrevendo e preparando pautas…' : selectedMode() === 'screenshots' ? 'Extraindo capturas…' : selectedMode() === 'complete' ? 'Preparando relatório completo…' : 'Transcrição em andamento…';
   progressPanel.hidden = false;
@@ -686,13 +714,19 @@ startButton.addEventListener('click', async () => {
     });
     if (result?.canceled) {
       progressPhase = 'canceled';
-      document.querySelector('#progress-message').textContent = 'Operação cancelada. Nenhum texto foi enviado ao provedor remoto.';
+      document.querySelector('#progress-message').textContent = result.interrupted
+        ? 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.'
+        : 'Operação cancelada antes do processamento.';
     }
   } catch (error) {
-    progressPhase = 'failed';
-    document.querySelector('#progress-message').textContent = jobErrorMessage || (error.message || 'O processamento foi interrompido.').replace(/^Error invoking remote method '[^']+': Error: /, '');
+    progressPhase = cancelRequested ? 'canceled' : 'failed';
+    document.querySelector('#progress-message').textContent = cancelRequested
+      ? 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.'
+      : jobErrorMessage || (error.message || 'O processamento falhou.').replace(/^Error invoking remote method '[^']+': Error: /, '');
   } finally {
     isRunning = false;
+    cancelRequested = false;
+    cancelButton.hidden = true;
     if (progressPhase === 'done') document.querySelector('#progress-eta').textContent = `Tempo total: ${formatTime((Date.now() - jobStartedAt) / 1000)}.`;
     if (progressPhase === 'failed') document.querySelector('#progress-eta').textContent = `Interrompido após ${formatTime((Date.now() - jobStartedAt) / 1000)}.`;
     if (progressPhase === 'canceled') document.querySelector('#progress-eta').textContent = 'Processamento cancelado.';
