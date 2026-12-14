@@ -8,6 +8,7 @@ const { safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
+const { parseOpenCodeCatalog } = require('./lib/opencode-catalog');
 
 app.setName('Transcricao Local');
 app.setPath('userData', path.join(app.getPath('appData'), 'Transcricao Local'));
@@ -270,9 +271,9 @@ async function remoteAiStatus() {
 async function saveRemoteAiConfig(value) {
   const model = typeof value?.model === 'string' ? value.model.trim() : '';
   const apiKey = typeof value?.apiKey === 'string' ? value.apiKey.trim() : '';
-  if (!value || !Object.hasOwn(REMOTE_PROVIDERS, value.provider) || !validateRemoteModel(model)) {
-    throw new Error('Selecione um provedor e informe um identificador de modelo válido.');
-  }
+  if (!value || !Object.hasOwn(REMOTE_PROVIDERS, value.provider)) throw new Error('Selecione um provedor de IA válido.');
+  if (!model) throw new Error('Selecione um modelo na lista ou informe o identificador do modelo.');
+  if (!validateRemoteModel(model)) throw new Error('O identificador do modelo contém caracteres não permitidos.');
   const provider = REMOTE_PROVIDERS[value.provider];
   const protocol = ['custom', 'opencode'].includes(value.provider) ? value.protocol : provider.protocol;
   if (!['chat', 'anthropic', 'gemini'].includes(protocol)) throw new Error('Selecione um protocolo compatível.');
@@ -450,6 +451,28 @@ ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
   const [state, visualReady, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), probeReportWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
   return { ...state, visualReady, gpuName, localLlm, remoteAi, rendererNetworkEnabled: false };
+});
+
+ipcMain.handle('remote-ai:opencode-models', async (event) => {
+  assertTrustedSender(event);
+  let response;
+  try {
+    response = await fetch('https://opencode.ai/inference/v1/models', { redirect: 'error', signal: AbortSignal.timeout(15000) });
+  } catch {
+    throw new Error('Não foi possível consultar os modelos do OpenCode. Confira a conexão e tente novamente.');
+  }
+  if (!response.ok) throw new Error(`A lista de modelos do OpenCode está indisponível (HTTP ${response.status}).`);
+  if (Number(response.headers.get('content-length')) > 2_000_000) throw new Error('A lista de modelos excedeu o limite permitido.');
+  if (!response.body) throw new Error('O OpenCode não retornou a lista de modelos.');
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > 2_000_000) throw new Error('A lista de modelos excedeu o limite permitido.');
+    chunks.push(chunk);
+  }
+  try { return parseOpenCodeCatalog(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+  catch { throw new Error('O OpenCode retornou uma lista de modelos inválida.'); }
 });
 
 ipcMain.handle('remote-ai:save', async (event, config) => {

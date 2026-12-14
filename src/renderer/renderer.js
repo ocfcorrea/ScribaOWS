@@ -344,18 +344,79 @@ function updateRemoteProviderFields() {
   const custom = provider === 'custom';
   document.querySelector('#remote-endpoint-field').hidden = !custom;
   document.querySelector('#remote-protocol-field').hidden = !custom && provider !== 'opencode';
+  document.querySelector('#opencode-model-catalog').hidden = provider !== 'opencode';
 }
-document.querySelector('#remote-provider').addEventListener('change', updateRemoteProviderFields);
+document.querySelector('#remote-provider').addEventListener('change', () => {
+  document.querySelector('#remote-model').value = '';
+  document.querySelector('#remote-ai-status').textContent = 'Escolha um modelo e informe a chave do provedor selecionado.';
+  updateRemoteProviderFields();
+});
+
+function readableIpcError(error, fallback) {
+  return (error?.message || fallback).replace(/^Error invoking remote method '[^']+': Error: /, '');
+}
+
+document.querySelector('#load-opencode-models').addEventListener('click', async () => {
+  const button = document.querySelector('#load-opencode-models');
+  const list = document.querySelector('#opencode-model-list');
+  const status = document.querySelector('#opencode-model-status');
+  button.disabled = true;
+  status.textContent = 'Consultando o catálogo público do OpenCode…';
+  try {
+    const models = await window.localApp.listOpenCodeModels();
+    const current = document.querySelector('#remote-model').value.trim();
+    list.replaceChildren(new Option('Selecione um modelo compatível', ''));
+    for (const model of models) {
+      const protocolName = model.protocol === 'anthropic' ? 'Messages' : model.protocol === 'gemini' ? 'Gemini' : 'Chat Completions';
+      const option = new Option(`${model.name} (${model.id}) — ${model.externalAvailable ? protocolName : 'grátis: indisponível fora do OpenCode'}`, model.id);
+      option.disabled = !model.externalAvailable;
+      option.dataset.protocol = model.protocol;
+      list.add(option);
+    }
+    list.disabled = models.every((model) => !model.externalAvailable);
+    if ([...list.options].some((option) => option.value === current && !option.disabled)) list.value = current;
+    status.textContent = `${models.filter((model) => model.externalAvailable).length} modelos compatíveis disponíveis para seleção. A lista não confirma saldo ou permissão da sua chave; consulte a conta OpenCode antes de processar.`;
+  } catch (error) {
+    status.textContent = readableIpcError(error, 'Não foi possível carregar os modelos.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector('#opencode-model-list').addEventListener('change', (event) => {
+  const option = event.target.selectedOptions[0];
+  if (!option?.value) return;
+  document.querySelector('#remote-model').value = option.value;
+  document.querySelector('#remote-protocol').value = option.dataset.protocol;
+  document.querySelector('#remote-ai-status').textContent = `Modelo ${option.value} selecionado. Informe a chave e salve a configuração.`;
+});
 
 document.querySelector('#save-remote-ai').addEventListener('click', async () => {
   const saveButton = document.querySelector('#save-remote-ai');
   const status = document.querySelector('#remote-ai-status');
   const apiKeyInput = document.querySelector('#remote-api-key');
+  const modelInput = document.querySelector('#remote-model');
+  const model = modelInput.value.trim();
+  if (!model) {
+    status.textContent = 'Escolha um modelo na lista do OpenCode ou informe o identificador do modelo antes de salvar.';
+    modelInput.focus();
+    return;
+  }
+  if (!/^[A-Za-z0-9._:/-]{1,160}$/.test(model)) {
+    status.textContent = 'O identificador do modelo contém caracteres não permitidos.';
+    modelInput.focus();
+    return;
+  }
+  if (!apiKeyInput.value.trim()) {
+    status.textContent = 'Informe a chave de API antes de salvar.';
+    apiKeyInput.focus();
+    return;
+  }
   saveButton.disabled = true;
   try {
     const config = await window.localApp.saveRemoteAiConfig({
       provider: document.querySelector('#remote-provider').value,
-      model: document.querySelector('#remote-model').value.trim(),
+      model,
       apiKey: apiKeyInput.value,
       endpoint: document.querySelector('#remote-endpoint').value.trim(),
       protocol: document.querySelector('#remote-protocol').value,
@@ -366,7 +427,7 @@ document.querySelector('#save-remote-ai').addEventListener('click', async () => 
     document.querySelector('#delete-remote-ai').hidden = false;
     updateAction();
   } catch (error) {
-    status.textContent = error.message || 'Não foi possível proteger a configuração.';
+    status.textContent = readableIpcError(error, 'Não foi possível proteger a configuração.');
   } finally {
     saveButton.disabled = false;
   }

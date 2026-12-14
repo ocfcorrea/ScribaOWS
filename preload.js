@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('localApp', Object.freeze({
   clearMedia: () => ipcRenderer.invoke('media:clear'),
   selectOutput: () => ipcRenderer.invoke('output:select'),
   getCapabilities: () => ipcRenderer.invoke('app:capabilities'),
+  listOpenCodeModels: () => ipcRenderer.invoke('remote-ai:opencode-models'),
   saveRemoteAiConfig: (config) => ipcRenderer.invoke('remote-ai:save', config),
   deleteRemoteAiConfig: () => ipcRenderer.invoke('remote-ai:delete'),
   installLocalLanguageModel: () => ipcRenderer.invoke('llm:install'),
