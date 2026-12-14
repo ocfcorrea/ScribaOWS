@@ -19,11 +19,21 @@
   <main class="layout">
     <section class="intro">
       <p class="eyebrow">MATERIAL DE ESTUDO A PARTIR DE GRAVAÇÕES</p>
-      <h1>O que você quer preparar?</h1>
-      <p class="lead">Escolha as gravações e o resultado. O processamento acontece no computador; esta tela não envia arquivos.</p>
+      <h1>Prepare sua gravação passo a passo</h1>
+      <p class="lead">Avance por cada tema. Você pode voltar a qualquer etapa pela linha do tempo antes de iniciar.</p>
     </section>
 
-    <section class="card source-card" aria-labelledby="source-title">
+    <nav class="wizard-timeline" aria-label="Etapas do processamento">
+      <button class="timeline-step active" type="button" data-go-step="1"><span>1</span><strong>Gravações</strong></button>
+      <i aria-hidden="true"></i>
+      <button class="timeline-step" type="button" data-go-step="2"><span>2</span><strong>Resultado</strong></button>
+      <i aria-hidden="true"></i>
+      <button class="timeline-step" type="button" data-go-step="3"><span>3</span><strong>Recursos</strong></button>
+      <i aria-hidden="true"></i>
+      <button class="timeline-step" type="button" data-go-step="4"><span>4</span><strong>Revisar e iniciar</strong></button>
+    </nav>
+
+    <section class="card source-card wizard-page" data-wizard-step="1" aria-labelledby="source-title">
       <div class="section-heading">
         <div class="step">1</div>
         <div><h2 id="source-title">Selecione as gravações</h2><p>Você pode escolher várias gravações, alterar a ordem e gerar uma transcrição separada para cada arquivo.</p></div>
@@ -40,7 +50,7 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="mode-title">
+    <section class="card wizard-page" data-wizard-step="2" aria-labelledby="mode-title" hidden>
       <div class="section-heading">
         <div class="step">2</div>
         <div><h2 id="mode-title">Escolha o tipo de resultado</h2><p>As descrições indicam quando um modelo de linguagem ou serviço externo é necessário.</p></div>
@@ -75,7 +85,7 @@
       <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala roda localmente e não exige chave. Para limpeza e resumo, escolha Gemma local ou configure API OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API ou endpoint compatível. Na API remota, somente o texto transcrito é enviado após confirmação.</span></div>
     </section>
 
-    <section class="card settings-card" aria-labelledby="settings-title">
+    <section class="card settings-card wizard-page" data-wizard-step="3" aria-labelledby="settings-title" hidden>
       <div class="section-heading">
         <div class="step">3</div>
         <div><h2 id="settings-title">Recursos e linha do tempo</h2><p>As gravações serão processadas em sequência.</p></div>
@@ -87,6 +97,8 @@
         <label class="field"><span>Modelo Gemma</span><select id="llm-device"><option value="auto" selected>Automático (Vulkan se disponível)</option><option value="cpu">Somente CPU</option></select></label>
         <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>Será habilitado no modo completo; a transcrição atual mantém um arquivo de saída por gravação.</small></span></label>
       </div>
+      <div id="speech-engine-status" class="engine-status" role="status">Verificando o mecanismo de reconhecimento de fala…</div>
+      <p id="speech-engine-help" class="engine-help">O Gemma cria limpeza e resumo. A transcrição da fala depende também do mecanismo local Whisper, que é um componente separado.</p>
       <div class="gpu-note"><span aria-hidden="true">◈</span> Automático tenta usar a NVIDIA e recorre à CPU se necessário. CUDA no Windows requer instalar os componentes NVIDIA opcionais.</div>
       <fieldset class="llm-backend-select">
         <legend>IA para limpeza e resumo</legend>
@@ -112,14 +124,26 @@
       </div>
     </section>
 
+    <section class="card wizard-page review-page" data-wizard-step="4" aria-labelledby="review-title" hidden>
+      <div class="section-heading">
+        <div class="step">4</div>
+        <div><h2 id="review-title">Confira antes de iniciar</h2><p>Os itens abaixo explicam exatamente o que falta para liberar o processamento.</p></div>
+      </div>
+      <ul id="readiness-list" class="readiness-list" aria-live="polite"></ul>
+      <div id="blocker-help" class="blocker-help" hidden></div>
+      <div id="review-summary" class="review-summary"></div>
+    </section>
+
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>
       <div class="progress-copy"><strong>Processamento local</strong><span id="progress-message">Aguardando início…</span></div>
       <progress id="progress-bar" max="100" value="0"></progress>
     </section>
 
-    <section class="action-panel">
-      <div><strong id="ready-title">Pronto para configurar</strong><p id="ready-description">Selecione arquivos e uma pasta de saída para preparar o resultado.</p></div>
-      <button id="start-process" class="button button-primary" type="button" disabled>Iniciar processamento <span aria-hidden="true">→</span></button>
+    <section class="wizard-controls" aria-label="Navegação do assistente">
+      <button id="wizard-back" class="button button-secondary" type="button" disabled>← Voltar</button>
+      <p id="wizard-feedback" aria-live="polite">Selecione as gravações e a pasta onde deseja salvar o resultado.</p>
+      <button id="wizard-next" class="button button-primary" type="button">Próximo <span aria-hidden="true">→</span></button>
+      <button id="start-process" class="button button-primary" type="button" hidden disabled>Iniciar processamento <span aria-hidden="true">→</span></button>
     </section>
     <p class="footer-note">Nenhum arquivo foi carregado para a internet. Não adicione gravações, transcrições ou chaves ao Git.</p>
   </main>

@@ -85,3 +85,7 @@ O worker de transcrição foi verificado com fala sintética em português na RT
 ## Licença
 
 Ainda não definida. Não redistribua o projeto até a licença ser escolhida e registrada.
+
+## Fluxo guiado da interface
+
+O aplicativo conduz a pessoa por quatro etapas: gravações e destino, tipo de resultado, recursos locais/remotos e revisão antes de iniciar. A linha do tempo superior permite voltar a qualquer etapa. A revisão enumera os bloqueios para iniciar; em particular, Gemma é separado do motor de fala Whisper, necessário para transcrever áudio/vídeo. Se o Whisper não estiver pronto, a tela aponta o comando de instalação e a reinicialização necessária.
