@@ -74,15 +74,15 @@
         <label class="mode-option">
           <input type="radio" name="mode" value="screenshots">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Capturas da apresentação</strong><span>Extrai mudanças visuais e salva imagens com timestamps. Precisa de vídeo.</span><em>Processamento local; sem chave de IA</em></span>
+          <span class="mode-text"><strong>Capturas da apresentação</strong><span>Extrai mudanças visuais, lê texto com OCR e salva imagens com timestamps. Precisa de vídeo.</span><em>Processamento local; sem chave de IA</em></span>
         </label>
         <label class="mode-option mode-option-wide">
           <input type="radio" name="mode" value="complete">
           <span class="radio-mark"></span>
-          <span class="mode-text"><strong>Completo</strong><span>Resumo, transcrição original intercalada com capturas, versão limpa e DOCX com sumário do Word.</span><em>Fala local; Gemma local ou API para texto; capturas locais</em></span>
+          <span class="mode-text"><strong>Completo</strong><span>Resumo, transcrição intercalada com capturas e texto OCR, versão limpa e DOCX com sumário do Word.</span><em>Fala e capturas locais; Gemma ou API para texto</em></span>
         </label>
       </div>
-      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala roda localmente e não exige chave. Para limpeza e resumo, escolha Gemma local ou configure API OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API ou endpoint compatível. Na API remota, somente o texto transcrito é enviado após confirmação.</span></div>
+      <div id="ai-note" class="info-note"><span class="info-icon" aria-hidden="true">i</span><span>Reconhecimento de fala e OCR rodam localmente e não exigem chave. Para limpeza e resumo, escolha Gemma local ou configure uma API. Na API remota, a transcrição é enviada após confirmação; o texto OCR dos slides só é enviado se você marcar a opção específica no modo Completo.</span></div>
     </section>
 
     <section class="card settings-card wizard-page" data-wizard-step="3" aria-labelledby="settings-title" hidden>
@@ -96,6 +96,9 @@
         <label class="field"><span>Idioma falado</span><select id="language"><option value="auto" selected>Detectar automaticamente</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
         <label class="field"><span>Modelo Gemma</span><select id="llm-device"><option value="auto" selected>Automático (Vulkan se disponível)</option><option value="cpu">Somente CPU</option></select></label>
         <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked disabled><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>No DOCX completo, os timestamps da segunda gravação continuam após o fim da primeira.</small></span></label>
+        <label id="visual-analysis-field" class="check-field" hidden><input id="include-visual-text" type="checkbox" checked><span><strong>Considerar texto dos slides no resumo</strong><small id="visual-analysis-note">O OCR local lê as capturas; o Gemma local recebe esse texto junto com a transcrição. Confira o resultado nas imagens.</small></span></label>
+        <label id="subtitles-field" class="check-field"><input id="export-subtitles" type="checkbox"><span><strong>Exportar legendas SRT e VTT</strong><small>Cria arquivos de legenda com os tempos de cada segmento reconhecido, além do TXT original.</small></span></label>
+        <label id="review-transcript-field" class="check-field"><input id="review-transcript" type="checkbox"><span><strong>Revisar a transcrição antes do resumo ou Word</strong><small>O processo pausa após reconhecer a fala. Corrija o texto na tela; o TXT original é preservado. Áudio e vídeo não são carregados na interface.</small></span></label>
       </div>
       <p id="hardware-diagnostics" class="engine-help" role="status">Verificando memória e espaço livre…</p>
       <p id="model-advice" class="engine-help">O modelo automático se ajusta aos recursos disponíveis.</p>
@@ -112,7 +115,7 @@
         <div class="llm-setup-copy"><strong>Modelo de linguagem local (Gemma 4 E2B Q4)</strong><span id="llm-status">Ainda não instalado. Download opcional de aproximadamente 3,4 GB; não requer chave de API.</span></div>
         <button id="install-llm" class="button button-small" type="button">Preparar modelo local</button>
       </div>
-      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com pouca VRAM, Gemma pode dividir o trabalho entre GPU e CPU. O modo Completo gera capturas e Word localmente; a IA de texto recebe apenas a transcrição quando a opção remota for escolhida.</p>
+      <p class="llm-hardware-note">O runtime Vulkan é gerenciado pelo aplicativo. Com pouca VRAM, Gemma pode dividir o trabalho entre GPU e CPU. O modo Completo gera capturas, OCR e Word localmente; o envio opcional de texto OCR à API depende da opção acima.</p>
       <div id="remote-model-panel" class="remote-model-panel" hidden>
         <div class="remote-fields">
           <label class="field"><span>Provedor de IA</span><select id="remote-provider"><option value="openai">OpenAI API (modelos ChatGPT)</option><option value="anthropic">Anthropic API (Claude)</option><option value="gemini">Google AI Studio (Gemini)</option><option value="deepseek">DeepSeek API</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="opencode">OpenCode Console API</option><option value="custom">Outro endpoint compatível</option></select></label>
@@ -124,7 +127,7 @@
         </div>
         <p id="remote-provider-note" class="remote-privacy-note">Informe o ID do modelo e uma chave emitida pelo provedor. ChatGPT Plus/Pro não inclui chave nem créditos da API OpenAI: a API é cobrada separadamente. No OpenCode, carregue a lista e escolha um modelo; modelos gratuitos de chat não aceitam chamadas deste aplicativo, mesmo com chave. Confira preços, limites e disponibilidade na sua conta.</p>
         <div class="remote-config-actions"><button id="save-remote-ai" class="button button-small" type="button">Salvar configuração protegida</button><button id="delete-remote-ai" class="button button-small" type="button" hidden>Remover configuração</button><span id="remote-ai-status" aria-live="polite">Nenhum provedor configurado.</span></div>
-        <p class="remote-privacy-note">A chave é criptografada pelo cofre do sistema via Electron safeStorage/DPAPI e nunca vai para .env ou logs. A cada processamento remoto, o app pedirá confirmação: somente o texto transcrito será enviado, nunca o áudio ou vídeo. Cotas, privacidade e possível cobrança dependem do provedor/modelo; verifique se escolheu uma opção gratuita.</p>
+        <p class="remote-privacy-note">A chave é criptografada pelo cofre do sistema via Electron safeStorage/DPAPI e nunca vai para .env ou logs. A cada processamento remoto, o app pedirá confirmação. A transcrição será enviada; texto OCR dos slides só se você marcar essa opção no modo Completo. Áudio, vídeo e imagens permanecem locais. Cotas, privacidade e cobrança dependem do provedor/modelo.</p>
       </div>
     </section>
 
@@ -137,6 +140,13 @@
       <div id="blocker-help" class="blocker-help" hidden></div>
       <div id="review-summary" class="review-summary"></div>
       <div id="review-hardware" class="review-summary"></div>
+    </section>
+
+    <section id="transcript-review-panel" class="card transcript-review-panel" hidden aria-labelledby="transcript-review-title">
+      <div class="section-heading"><div class="step">✓</div><div><h2 id="transcript-review-title">Revise o texto reconhecido</h2><p>Corrija apenas o texto; os timestamps são preservados. As alterações serão usadas nas próximas etapas.</p></div></div>
+      <p id="transcript-review-status" role="status"></p>
+      <div id="transcript-review-lines" class="transcript-review-lines"></div>
+      <div class="transcript-review-actions"><button id="review-previous" class="button button-small" type="button">Página anterior</button><span id="transcript-review-page"></span><button id="review-next" class="button button-small" type="button">Próxima página</button><button id="review-finish" class="button button-primary" type="button">Salvar correções e continuar</button></div>
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>

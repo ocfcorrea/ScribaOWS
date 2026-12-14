@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import uuid
@@ -22,7 +23,8 @@ ANY_STAMP = re.compile(r"\[(\d{2}):(\d{2}):(\d{2})\]")
 
 
 def emit(kind: str, **data: object) -> None:
-    print(json.dumps({"type": kind, **data}, ensure_ascii=False), flush=True)
+    sys.stdout.buffer.write((json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 
 
 def clock(seconds: float) -> str:
@@ -48,7 +50,17 @@ def frame_at(container: av.container.InputContainer, stream: av.video.stream.Vid
     return None
 
 
-def capture_video(source: Path, folder: Path, file_index: int, file_count: int, offset: float) -> tuple[list[dict], float, bool]:
+def read_visual_text(image_path: Path, ocr_engine) -> str:
+    if ocr_engine is None:
+        return ""
+    result = ocr_engine(str(image_path))
+    texts = getattr(result, "txts", None) or ()
+    scores = getattr(result, "scores", None) or ()
+    lines = [text.strip() for text, score in zip(texts, scores) if score >= 0.45 and text.strip()]
+    return "\n".join(lines)[:6000]
+
+
+def capture_video(source: Path, folder: Path, file_index: int, file_count: int, offset: float, ocr_engine=None) -> tuple[list[dict], float, bool]:
     captures: list[dict] = []
     with av.open(str(source)) as container:
         stream = next((item for item in container.streams if item.type == "video"), None)
@@ -76,7 +88,7 @@ def capture_video(source: Path, folder: Path, file_index: int, file_count: int, 
             if changed:
                 destination = folder / f"gravacao_{file_index:02d}_{clock(actual).replace(':', '-')}.jpg"
                 image.save(destination, format="JPEG", quality=91, optimize=True)
-                captures.append({"path": str(destination), "file_index": file_index, "local_seconds": actual, "global_seconds": offset + actual})
+                captures.append({"path": str(destination), "file_index": file_index, "local_seconds": actual, "global_seconds": offset + actual, "ocr_text": read_visual_text(destination, ocr_engine)})
                 previous = sample
             next_time += interval
             emit("visual-progress", index=file_index, count=file_count, seconds=min(next_time, duration), duration=duration)
@@ -108,6 +120,35 @@ def add_capture(document: Document, item: dict, joined: bool) -> None:
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.add_run().add_picture(item["path"], width=Inches(5.8))
+    if item.get("ocr_text"):
+        document.add_paragraph(f"[{timestamp}] Texto na tela (OCR, confira na imagem): {item['ocr_text']}")
+
+
+def read_capture_manifest(manifest: Path, output: Path, inputs: list[Path]) -> tuple[list[dict], list[float]]:
+    if not manifest.is_file() or not manifest.is_relative_to(output):
+        raise ValueError("Manifesto de capturas indisponível na pasta de saída.")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    if data.get("files") != [item.name for item in inputs]:
+        raise ValueError("As capturas não correspondem às gravações selecionadas.")
+    durations = data.get("durations")
+    captures = data.get("captures")
+    if not isinstance(durations, list) or len(durations) != len(inputs) or any(not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0 for value in durations):
+        raise ValueError("Duração inválida no manifesto de capturas.")
+    if not isinstance(captures, list) or len(captures) > len(inputs) * 1000:
+        raise ValueError("Lista de capturas inválida.")
+    for item in captures:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not isinstance(item.get("file_index"), int) or not 1 <= item["file_index"] <= len(inputs):
+            raise ValueError("Captura inválida no manifesto.")
+        image = Path(item["path"]).resolve(strict=True)
+        if not image.is_file() or image.suffix.lower() != ".jpg" or not image.is_relative_to(output):
+            raise ValueError("Imagem de captura inválida.")
+        item["path"] = str(image)
+        for field in ("local_seconds", "global_seconds"):
+            if not isinstance(item.get(field), (int, float)) or not math.isfinite(item[field]) or item[field] < 0:
+                raise ValueError("Timestamp inválido no manifesto de capturas.")
+        if not isinstance(item.get("ocr_text", ""), str) or len(item.get("ocr_text", "")) > 6000:
+            raise ValueError("Texto visual inválido no manifesto de capturas.")
+    return captures, durations
 
 
 def add_markdown(document: Document, contents: str, offset: float = 0.0) -> None:
@@ -149,11 +190,12 @@ def make_report(output: Path, inputs: list[Path], transcript_paths: list[Path], 
         add_markdown(document, summary_path.read_text(encoding="utf-8"), sum(durations[:index - 1]) if joined else 0)
     document.add_heading("3. Pontos de atenção, dúvidas e próximos passos", 1)
     document.add_paragraph("Veja as seções de perguntas, decisões e próximos passos de cada gravação na ata acima. Verifique os trechos [inaudível] e as capturas cuja tela esteja [ilegível].")
-    document.add_heading("4. Transcrição original com capturas", 1)
+    document.add_heading("4. Transcrição com capturas", 1)
     offset = 0.0
     for index, (source, transcript) in enumerate(zip(inputs, transcript_paths), start=1):
         document.add_heading(f"Gravação {index}: {source.name}", 2)
-        document.add_paragraph("Texto reconhecido automaticamente, preservado para conferência com o áudio.")
+        reviewed = transcript.stem.endswith("_corrigida")
+        document.add_paragraph("Texto corrigido na revisão. O TXT reconhecido automaticamente foi preservado separadamente para conferência com o áudio." if reviewed else "Texto reconhecido automaticamente, preservado para conferência com o áudio.")
         pending = sorted((item for item in captures if item["file_index"] == index), key=lambda item: item["local_seconds"])
         position = 0
         for line in transcript.read_text(encoding="utf-8").splitlines():
@@ -190,7 +232,13 @@ def make_report(output: Path, inputs: list[Path], transcript_paths: list[Path], 
 
 def main() -> int:
     if sys.argv[1:] == ["--probe"]:
-        emit("probe", ready=True)
+        try:
+            import rapidocr
+            model_dir = Path(rapidocr.__file__).parent / "models"
+            ready = all((model_dir / name).is_file() for name in ("PP-OCRv6_det_small.onnx", "PP-OCRv6_rec_small.onnx", "ch_ppocr_mobile_v2.0_cls_mobile.onnx"))
+        except ImportError:
+            ready = False
+        emit("probe", ready=ready, ocrReady=ready)
         return 0
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("screenshots", "complete"), required=True)
@@ -200,6 +248,8 @@ def main() -> int:
     parser.add_argument("--summary", action="append", default=[])
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--join-timeline", action="store_true")
+    parser.add_argument("--capture-manifest")
+    parser.add_argument("--allow-no-video", action="store_true")
     args = parser.parse_args()
     output = Path(args.output_dir).resolve(strict=True)
     inputs = [Path(value).resolve(strict=True) for value in args.input]
@@ -210,24 +260,32 @@ def main() -> int:
     summary_paths = [Path(value).resolve(strict=True) for value in args.summary]
     if args.mode == "complete" and (len(transcript_paths) != len(inputs) or len(clean_paths) != len(inputs) or len(summary_paths) != len(inputs)):
         raise ValueError("Faltam transcrições ou resumos para montar o documento completo.")
-    folder = output / f"capturas_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}"
-    folder.mkdir()
-    captures: list[dict] = []
-    durations: list[float] = []
-    offset = 0.0
-    video_count = 0
-    for index, source in enumerate(inputs, start=1):
-        emit("status", message=f"Procurando mudanças visuais na gravação {index} de {len(inputs)}.")
-        pictures, duration, has_video = capture_video(source, folder, index, len(inputs), offset)
-        captures.extend(pictures)
-        durations.append(duration)
-        offset += duration
-        video_count += int(has_video)
-        emit("capture-complete", index=index, count=len(inputs), captures=len(captures))
-    if args.mode == "screenshots" and not video_count:
-        raise ValueError("Nenhuma gravação selecionada contém vídeo para extrair capturas.")
-    manifest = output / f"capturas_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}.json"
-    manifest.write_text(json.dumps({"files": [item.name for item in inputs], "durations": durations, "captures": captures}, ensure_ascii=False, indent=2), encoding="utf-8")
+    if args.capture_manifest:
+        manifest = Path(args.capture_manifest).resolve(strict=True)
+        captures, durations = read_capture_manifest(manifest, output, inputs)
+    else:
+        from rapidocr import RapidOCR
+        folder = output / f"capturas_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}"
+        folder.mkdir()
+        captures: list[dict] = []
+        durations: list[float] = []
+        offset = 0.0
+        video_count = 0
+        ocr_engine = RapidOCR()
+        for index, source in enumerate(inputs, start=1):
+            emit("status", message=f"Procurando mudanças visuais na gravação {index} de {len(inputs)}.")
+            pictures, duration, has_video = capture_video(source, folder, index, len(inputs), offset, ocr_engine)
+            captures.extend(pictures)
+            durations.append(duration)
+            offset += duration
+            video_count += int(has_video)
+            emit("capture-complete", index=index, count=len(inputs), captures=len(captures))
+        if args.mode == "screenshots" and not video_count and not args.allow_no_video:
+            raise ValueError("Nenhuma gravação selecionada contém vídeo para extrair capturas.")
+        manifest = output / f"capturas_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}.json"
+        manifest.write_text(json.dumps({"files": [item.name for item in inputs], "durations": durations, "captures": captures}, ensure_ascii=False, indent=2), encoding="utf-8")
+        visual_notes = output / f"texto_dos_slides_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}.md"
+        visual_notes.write_text("# Texto reconhecido nas capturas (OCR)\n\nConfira cada trecho na imagem original.\n\n" + "\n\n".join(f"## [{clock(item['global_seconds'] if args.join_timeline else item['local_seconds'])}] Gravação {item['file_index']}\n\n{item['ocr_text']}" for item in captures if item["ocr_text"]) + "\n", encoding="utf-8")
     document = make_report(output, inputs, transcript_paths, clean_paths, summary_paths, captures, durations, args.join_timeline) if args.mode == "complete" else None
     emit("result", captures=len(captures), manifest=str(manifest), document=str(document) if document else None)
     return 0

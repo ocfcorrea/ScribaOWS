@@ -15,7 +15,8 @@ _DLL_HANDLES: list[Any] = []
 
 
 def emit(kind: str, **data: Any) -> None:
-    print(json.dumps({"type": kind, **data}, ensure_ascii=False), flush=True)
+    sys.stdout.buffer.write((json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
 
 
 def register_nvidia_dll_directories() -> None:
@@ -61,6 +62,24 @@ def timestamp(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d}"
 
 
+def subtitle_timestamp(seconds: float, separator: str) -> str:
+    milliseconds = max(0, round(seconds * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    secs, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}{separator}{millis:03d}"
+
+
+def subtitle_documents(segments: list[tuple[float, float, str]]) -> tuple[str, str]:
+    srt = []
+    vtt = ["WEBVTT", ""]
+    for index, (start, end, text) in enumerate(segments, start=1):
+        end = max(end, start + 0.1)
+        srt.extend([str(index), f"{subtitle_timestamp(start, ',')} --> {subtitle_timestamp(end, ',')}", text, ""])
+        vtt.extend([f"{subtitle_timestamp(start, '.')} --> {subtitle_timestamp(end, '.')}", text, ""])
+    return "\n".join(srt) + "\n", "\n".join(vtt) + "\n"
+
+
 def safe_stem(path: Path) -> str:
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", path.stem).strip(" .")
     return (stem[:100] or "gravacao")
@@ -74,6 +93,7 @@ def transcribe_one(
     file_index: int,
     file_count: int,
     device: str,
+    export_subtitles: bool = False,
 ) -> Path:
     import av
 
@@ -83,6 +103,8 @@ def transcribe_one(
     created = datetime.now().strftime("%Y%m%d_%H%M%S")
     destination = output_dir / f"{safe_stem(input_path)}_{created}_{uuid.uuid4().hex[:6]}_transcricao.txt"
     temporary = destination.with_suffix(".part")
+    subtitle_segments: list[tuple[float, float, str]] = []
+    subtitle_temporary: list[tuple[Path, Path]] = []
 
     emit("file-start", index=file_index, count=file_count, duration=duration, device=device)
     segments, info = model.transcribe(
@@ -101,16 +123,29 @@ def transcribe_one(
                 clean_text = segment.text.strip()
                 if clean_text:
                     output.write(f"[{timestamp(segment.start)}] {clean_text}\n")
+                    if export_subtitles:
+                        subtitle_segments.append((float(segment.start), float(segment.end), clean_text))
                 percent = min(100, int((segment.end / duration) * 100)) if duration > 0 else 0
                 emit("progress", index=file_index, count=file_count, percent=percent, device=device)
             output.flush()
             os.fsync(output.fileno())
+        if export_subtitles:
+            srt, vtt = subtitle_documents(subtitle_segments)
+            for suffix, contents in ((".srt", srt), (".vtt", vtt)):
+                target = destination.with_suffix(suffix)
+                partial = target.with_name(target.name + ".part")
+                subtitle_temporary.append((partial, target))
+                partial.write_text(contents, encoding="utf-8", newline="\n")
+        for partial, target in subtitle_temporary:
+            os.replace(partial, target)
         os.replace(temporary, destination)
         emit("file-complete", output=str(destination))
         return destination
     except Exception:
         try:
             temporary.unlink(missing_ok=True)
+            for partial, _ in subtitle_temporary:
+                partial.unlink(missing_ok=True)
         except OSError:
             pass
         raise
@@ -125,6 +160,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     parser.add_argument("--language", default="auto")
     parser.add_argument("--download-root", required=True)
+    parser.add_argument("--export-subtitles", action="store_true")
     return parser.parse_args()
 
 
@@ -174,7 +210,7 @@ def run() -> int:
             for index, input_path in enumerate(inputs, start=1):
                 if input_path in completed_paths:
                     continue
-                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device)
+                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device, args.export_subtitles)
                 completed_paths.add(input_path)
             emit("complete", count=len(completed_paths), device=selected_device)
             return 0

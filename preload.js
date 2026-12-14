@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('localApp', Object.freeze({
   installLocalLanguageModel: () => ipcRenderer.invoke('llm:install'),
   startTranscription: (options) => ipcRenderer.invoke('transcription:start', options),
   cancelTranscription: () => ipcRenderer.invoke('transcription:cancel'),
+  getReviewPage: (page) => ipcRenderer.invoke('review:page', page),
+  saveReviewPage: (page, edits) => ipcRenderer.invoke('review:save-page', page, edits),
+  finishReview: () => ipcRenderer.invoke('review:finish'),
   onTranscriptionProgress: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('transcription:progress', listener);

@@ -24,7 +24,9 @@ $pyArgs = @(
     '--collect-all', 'faster_whisper',
     '--collect-binaries', 'ctranslate2',
     '--collect-binaries', 'av',
-    '--collect-data', 'huggingface_hub'
+    '--collect-data', 'huggingface_hub',
+    '--collect-all', 'rapidocr',
+    '--collect-binaries', 'onnxruntime'
 )
 
 if ($IncludeNvidia) {

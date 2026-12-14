@@ -12,6 +12,8 @@ const cancelButton = document.querySelector('#cancel-process');
 const installLlmButton = document.querySelector('#install-llm');
 const localModelPanel = document.querySelector('.llm-setup');
 const remoteModelPanel = document.querySelector('#remote-model-panel');
+const transcriptReviewPanel = document.querySelector('#transcript-review-panel');
+const transcriptReviewLines = document.querySelector('#transcript-review-lines');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
 let outputSelected = false;
 let isRunning = false;
@@ -32,6 +34,8 @@ let visualPercent = 0;
 let jobErrorMessage = null;
 let currentWizardStep = 1;
 let timelineStages = [];
+let currentReviewPage = null;
+let reviewBusy = false;
 const wizardPages = [...document.querySelectorAll('.wizard-page')];
 const wizardTimeline = [...document.querySelectorAll('.timeline-step')];
 const wizardFeedback = document.querySelector('#wizard-feedback');
@@ -40,17 +44,19 @@ const backStepButton = document.querySelector('#wizard-back');
 
 function configureProgressTimeline(mode) {
   const speech = { label: 'Transcrição', color: '#016D6F' };
+  const review = { label: 'Revisão', color: '#3B7778' };
   const analysis = { label: 'Análise de IA', color: '#4E9798' };
   const visual = { label: 'Capturas e Word', color: '#97C3C4' };
+  const wantsReview = document.querySelector('#review-transcript').checked && mode !== 'screenshots';
   const stages = mode === 'complete'
-    ? [{ ...speech, start: 0, end: 55 }, { ...analysis, start: 55, end: 90 }, { ...visual, start: 90, end: 100 }]
+    ? [{ ...speech, start: 0, end: wantsReview ? 50 : 55 }, ...(wantsReview ? [{ ...review, start: 50, end: 55 }] : []), { ...visual, label: 'Capturas e OCR', start: 55, end: 75 }, { ...analysis, start: 75, end: 95 }, { label: 'Word', color: '#3B7778', start: 95, end: 100 }]
     : mode === 'clean' || mode === 'summary'
-      ? [{ ...speech, start: 0, end: 70 }, { ...analysis, start: 70, end: 100 }]
+      ? [{ ...speech, start: 0, end: wantsReview ? 65 : 70 }, ...(wantsReview ? [{ ...review, start: 65, end: 70 }] : []), { ...analysis, start: 70, end: 100 }]
       : mode === 'screenshots'
         ? [{ label: 'Capturas', color: '#016D6F', start: 0, end: 100 }]
         : mode === 'download'
           ? [{ label: 'Download do modelo', color: '#016D6F', start: 0, end: 100 }]
-          : [{ ...speech, start: 0, end: 100 }];
+          : wantsReview ? [{ ...speech, start: 0, end: 90 }, { ...review, start: 90, end: 100 }] : [{ ...speech, start: 0, end: 100 }];
   timelineStages = stages.map((stage) => {
     const label = document.createElement('div');
     label.className = 'progress-stage';
@@ -132,6 +138,8 @@ function updateTiming() {
   const elapsed = (Date.now() - jobStartedAt) / 1000;
   let estimate = 'calculando após o primeiro progresso';
   if (progressPhase === 'loading') estimate = 'aguardando o Gemma iniciar';
+  if (progressPhase === 'review') estimate = 'aguardando sua revisão';
+  if (progressPhase === 'document') estimate = 'montando o documento Word';
   if (progressPhase === 'speech' && speechPercent >= 100) estimate = 'aguardando a próxima etapa';
   if (progressPhase === 'speech' && fileStartedAt && speechPercent > 0 && speechPercent < 100) {
     const fileElapsed = (Date.now() - fileStartedAt) / 1000;
@@ -177,6 +185,16 @@ function updateLlmBackendPanels() {
   const timeline = document.querySelector('#join-timeline');
   timeline.disabled = selectedMode() !== 'complete';
   timeline.closest('.check-field').classList.toggle('setting-disabled', timeline.disabled);
+  const subtitles = document.querySelector('#export-subtitles');
+  subtitles.disabled = !needsSpeech;
+  subtitles.closest('.check-field').classList.toggle('setting-disabled', !needsSpeech);
+  const review = document.querySelector('#review-transcript');
+  review.disabled = !needsSpeech;
+  review.closest('.check-field').classList.toggle('setting-disabled', !needsSpeech);
+  document.querySelector('#visual-analysis-field').hidden = selectedMode() !== 'complete';
+  document.querySelector('#visual-analysis-note').textContent = remote
+    ? 'Se marcar, além da transcrição, o texto OCR dos slides será enviado ao provedor escolhido após sua confirmação. Imagens não serão enviadas.'
+    : 'O OCR local lê as capturas; o Gemma local recebe esse texto junto com a transcrição. Confira o resultado nas imagens.';
   updateAction();
 }
 
@@ -260,7 +278,10 @@ function updateAction() {
   const gpu = capabilities.gpuName || 'GPU NVIDIA não identificada';
   const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
   const languagePlan = !llmMode ? 'não necessária' : selectedLlmBackend() === 'remote' ? `API remota: ${remoteAiConfig.providerName || 'a configurar'}` : document.querySelector('#llm-device').value === 'cpu' ? 'CPU' : `Vulkan automático: ${capabilities.gpuName || 'GPU se detectada'}, ou CPU`;
-  document.querySelector('#review-hardware').textContent = `Dispositivos planejados — Fala: ${speechPlan}. IA: ${languagePlan}. O uso efetivo aparece durante o processo.`;
+  const visualTransfer = mode === 'complete' && selectedLlmBackend() === 'remote' && document.querySelector('#include-visual-text').checked
+    ? ' Texto OCR dos slides também será enviado à API após confirmação; as imagens permanecerão locais.'
+    : '';
+  document.querySelector('#review-hardware').textContent = `Dispositivos planejados — Fala: ${speechPlan}. IA: ${languagePlan}. O uso efetivo aparece durante o processo.${visualTransfer}`;
   const activePage = currentWizardStep === 4;
   startButton.hidden = !activePage;
   nextStepButton.hidden = activePage;
@@ -398,7 +419,7 @@ chooseOutput.addEventListener('click', async () => {
     if (name) {
       outputName.textContent = name;
       outputSelected = true;
-      capabilities.hardware = await window.localApp.getDiagnostics();
+      capabilities.hardware = await window.localApp.getDiagnostics().catch(() => capabilities.hardware);
     }
     updateAction();
   } catch {
@@ -416,7 +437,10 @@ for (const option of modeOptions) {
   });
 }
 
-for (const option of document.querySelectorAll('input[name="llm-backend"]')) option.addEventListener('change', updateLlmBackendPanels);
+for (const option of document.querySelectorAll('input[name="llm-backend"]')) option.addEventListener('change', () => {
+  document.querySelector('#include-visual-text').checked = selectedLlmBackend() === 'local';
+  updateLlmBackendPanels();
+});
 
 function updateRemoteProviderFields() {
   const provider = document.querySelector('#remote-provider').value;
@@ -530,10 +554,61 @@ document.querySelector('#delete-remote-ai').addEventListener('click', async () =
 
 document.querySelector('#device').addEventListener('change', updateAction);
 document.querySelector('#model').addEventListener('change', updateAction);
+document.querySelector('#include-visual-text').addEventListener('change', updateAction);
 document.querySelector('#llm-device').addEventListener('change', updateAction);
 
+async function loadReviewPage(number) {
+  const page = await window.localApp.getReviewPage(number);
+  currentReviewPage = page;
+  transcriptReviewLines.replaceChildren(...page.items.map((item) => {
+    const row = document.createElement('label');
+    row.className = 'transcript-review-row';
+    const stamp = document.createElement('span');
+    stamp.textContent = item.timestamp;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 10000;
+    input.value = item.text;
+    input.dataset.index = item.index;
+    input.setAttribute('aria-label', `Texto em ${item.timestamp}`);
+    row.append(stamp, input);
+    return row;
+  }));
+  document.querySelector('#transcript-review-page').textContent = `Página ${page.page + 1} de ${page.pageCount} · ${page.total} segmentos`;
+  document.querySelector('#review-previous').disabled = page.page === 0;
+  document.querySelector('#review-next').disabled = page.page + 1 >= page.pageCount;
+}
+
+async function saveCurrentReviewPage() {
+  if (!currentReviewPage) return;
+  const edits = [...transcriptReviewLines.querySelectorAll('input')].map((input) => ({ index: Number(input.dataset.index), text: input.value }));
+  await window.localApp.saveReviewPage(currentReviewPage.page, edits);
+}
+
+async function reviewAction(callback) {
+  if (reviewBusy || !currentReviewPage) return;
+  reviewBusy = true;
+  try {
+    await saveCurrentReviewPage();
+    await callback();
+    document.querySelector('#transcript-review-status').textContent = 'Correções desta página salvas localmente.';
+  } catch (error) {
+    transcriptReviewPanel.hidden = false;
+    document.querySelector('#transcript-review-status').textContent = readableIpcError(error, 'Não foi possível salvar a revisão.');
+  } finally { reviewBusy = false; }
+}
+
+document.querySelector('#review-previous').addEventListener('click', () => reviewAction(() => loadReviewPage(currentReviewPage.page - 1)));
+document.querySelector('#review-next').addEventListener('click', () => reviewAction(() => loadReviewPage(currentReviewPage.page + 1)));
+document.querySelector('#review-finish').addEventListener('click', () => reviewAction(async () => {
+  transcriptReviewPanel.hidden = true;
+  await window.localApp.finishReview();
+  currentReviewPage = null;
+}));
+
 function speechShare() {
-  return selectedMode() === 'transcript' ? 100 : selectedMode() === 'complete' ? 55 : 70;
+  const review = document.querySelector('#review-transcript').checked;
+  return selectedMode() === 'transcript' ? review ? 90 : 100 : selectedMode() === 'complete' ? review ? 50 : 55 : review ? 65 : 70;
 }
 
 window.localApp.onTranscriptionProgress((event) => {
@@ -542,6 +617,20 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'status') message.textContent = event.message;
   if (event.type === 'canceling') message.textContent = event.message;
   if (event.type === 'canceled') { progressPhase = 'canceled'; message.textContent = event.message; }
+  if (event.type === 'canceled') { transcriptReviewPanel.hidden = true; currentReviewPage = null; }
+  if (event.type === 'review-start') {
+    progressPhase = 'review';
+    message.textContent = `Aguardando revisão da gravação ${event.index} de ${event.count}.`;
+    document.querySelector('#transcript-review-status').textContent = `Gravação ${event.index} de ${event.count}. Revise os ${event.total} segmentos e clique em Salvar correções e continuar.`;
+    transcriptReviewPanel.hidden = false;
+    loadReviewPage(0).catch((error) => { document.querySelector('#transcript-review-status').textContent = readableIpcError(error, 'Não foi possível abrir a revisão.'); });
+    transcriptReviewPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  if (event.type === 'review-progress') {
+    const reviewEnd = selectedMode() === 'transcript' ? 100 : selectedMode() === 'complete' ? 55 : 70;
+    setOverallProgress(speechShare() + (reviewEnd - speechShare()) * event.completed / Math.max(1, event.total));
+    message.textContent = `Revisão da gravação ${event.completed} de ${event.total} concluída.`;
+  }
   if (event.device === 'cuda' || event.device === 'cpu') {
     document.querySelector('#speech-device-flag').textContent = event.device === 'cuda' ? `Fala: GPU ${event.gpuName || capabilities.gpuName || 'NVIDIA'}` : 'Fala: CPU';
   }
@@ -559,7 +648,7 @@ window.localApp.onTranscriptionProgress((event) => {
   }
   if (event.type === 'speech-complete') {
     setOverallProgress(speechShare());
-    message.textContent = 'Transcrição concluída. Preparando a análise.';
+    message.textContent = document.querySelector('#review-transcript').checked ? 'Transcrição concluída. Aguardando sua revisão.' : selectedMode() === 'complete' ? 'Transcrição concluída. Procurando texto nos slides.' : 'Transcrição concluída. Preparando a análise.';
   }
   if (event.type === 'analysis-loading') {
     progressPhase = 'loading';
@@ -575,24 +664,29 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'analysis-progress') {
     analysisCompleted = event.completed;
     analysisTotal = event.total;
-    setOverallProgress(speechShare() + (selectedMode() === 'complete' ? 35 : 30) * event.completed / Math.max(1, event.total));
+    setOverallProgress((selectedMode() === 'complete' ? 75 : 70) + (selectedMode() === 'complete' ? 20 : 30) * event.completed / Math.max(1, event.total));
     message.textContent = `Análise: etapa ${event.completed} de ${event.total} concluída.`;
   }
   if (event.type === 'visual-start') {
     progressPhase = 'visual';
     visualStartedAt = Date.now();
     visualPercent = 0;
-    setOverallProgress(selectedMode() === 'complete' ? 90 : 0);
-    message.textContent = 'Extraindo capturas e montando o documento…';
+    setOverallProgress(selectedMode() === 'complete' ? 55 : 0);
+    message.textContent = 'Extraindo capturas e lendo texto dos slides localmente…';
   }
   if (event.type === 'visual-progress') {
     progressPhase = 'visual';
     if (!visualStartedAt) visualStartedAt = Date.now();
     visualPercent = Math.min(100, Math.round(((event.index - 1) + event.seconds / Math.max(event.duration, 0.1)) / event.count * 100));
-    setOverallProgress((selectedMode() === 'complete' ? 90 : 0) + visualPercent * (selectedMode() === 'complete' ? 0.1 : 1));
+    setOverallProgress((selectedMode() === 'complete' ? 55 : 0) + visualPercent * (selectedMode() === 'complete' ? 0.2 : 1));
     message.textContent = `Capturando imagens da gravação ${event.index} de ${event.count}… ${visualPercent}%`;
   }
   if (event.type === 'capture-complete') message.textContent = `Imagens da gravação ${event.index} de ${event.count} salvas. Total: ${event.captures}.`;
+  if (event.type === 'document-start') {
+    progressPhase = 'document';
+    setOverallProgress(95);
+    message.textContent = 'Montando o documento Word com capturas e texto da tela…';
+  }
   if (event.type === 'device-info' && event.phase === 'language') {
     document.querySelector('#language-device-flag').textContent = event.device === 'gpu' ? `Gemma: GPU ${event.gpuName || 'Vulkan'} (${event.offloadedLayers} camadas)` : event.device === 'cpu' ? 'Gemma: CPU' : 'Gemma: uso de GPU não confirmado';
   }
@@ -738,12 +832,15 @@ startButton.addEventListener('click', async () => {
       language: document.querySelector('#language').value,
       llmDevice: document.querySelector('#llm-device').value,
       joinTimeline: document.querySelector('#join-timeline').checked,
+      includeVisualText: document.querySelector('#include-visual-text').checked,
+      exportSubtitles: document.querySelector('#export-subtitles').checked,
+      reviewTranscript: document.querySelector('#review-transcript').checked,
     });
     if (result?.canceled) {
       progressPhase = 'canceled';
-      document.querySelector('#progress-message').textContent = result.interrupted
+      document.querySelector('#progress-message').textContent = result.message || (result.interrupted
         ? 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.'
-        : 'Operação cancelada antes do processamento.';
+        : 'Operação cancelada antes do processamento.');
     }
   } catch (error) {
     progressPhase = cancelRequested ? 'canceled' : 'failed';
@@ -752,6 +849,8 @@ startButton.addEventListener('click', async () => {
       : jobErrorMessage || (error.message || 'O processamento falhou.').replace(/^Error invoking remote method '[^']+': Error: /, '');
   } finally {
     isRunning = false;
+    transcriptReviewPanel.hidden = true;
+    currentReviewPage = null;
     cancelRequested = false;
     cancelButton.hidden = true;
     if (progressPhase === 'done') document.querySelector('#progress-eta').textContent = `Tempo total: ${formatTime((Date.now() - jobStartedAt) / 1000)}.`;
@@ -780,7 +879,7 @@ window.localApp.getCapabilities().then((state) => {
   }
   showLanguageModelState(state.localLlm);
   if (!state.transcriptionReady) {
-    document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala roda localmente e não exige chave. Instale o mecanismo com o comando indicado abaixo. Se escolher API remota para limpeza/resumo, somente o texto transcrito é enviado após confirmação.</span>';
+    document.querySelector('#ai-note').innerHTML = '<span class="info-icon" aria-hidden="true">i</span><span>O reconhecimento de fala roda localmente e não exige chave. Instale o mecanismo com o comando indicado abaixo. O envio remoto de texto OCR dos slides exige a opção específica no modo Completo e confirmação.</span>';
   }
   updateAction();
 }).catch(() => updateAction());
