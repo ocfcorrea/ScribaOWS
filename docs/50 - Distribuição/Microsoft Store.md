@@ -20,6 +20,7 @@ Os valores fornecidos pelo responsável estão configurados em `package.json` e 
 
 - **Package/Identity/Name:** `OCorrea.ScribaOWS`
 - **Package/Identity/Publisher:** `CN=1CCF351D-DDBA-4442-A3DE-63AA34670B17`
+- **Package/Properties/PublisherDisplayName:** `OCorrea`
 
 Antes da submissão, confira esses valores no [Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/get-started). O script ainda aceita `-StoreIdentityName` e `-StorePublisher` juntos para uma alteração futura, sem exigir edição do código.
 
