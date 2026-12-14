@@ -46,7 +46,7 @@ O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao inicia
 
 ### Instalador Windows
 
-Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.0-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
+Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.1-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
 
 Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
