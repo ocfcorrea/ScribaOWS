@@ -21,7 +21,8 @@ def emit(kind: str, **data: Any) -> None:
 def register_nvidia_dll_directories() -> None:
     if os.name != "nt":
         return
-    site_packages = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+    runtime_root = Path(getattr(sys, "_MEIPASS", sys.prefix))
+    site_packages = (runtime_root / "nvidia") if getattr(sys, "frozen", False) else (runtime_root / "Lib" / "site-packages" / "nvidia")
     search_paths = []
     for component in ("cublas", "cudnn", "cuda_runtime", "cuda_nvrtc"):
         dll_dir = site_packages / component / "bin"

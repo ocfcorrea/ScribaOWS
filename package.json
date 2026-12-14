@@ -7,9 +7,37 @@
   "description": "Aplicativo local para transcrever gravações e gerar documentos de estudo.",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
+  },
+  "build": {
+    "appId": "com.github.ocfcorrea.scribaows",
+    "productName": "ScribaOWS",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "lib/**/*", "src/renderer/**/*", "assets/icon.ico", "package.json", "LICENSE"],
+    "extraResources": [
+      { "from": ".build/py/scriba-worker", "to": "worker", "filter": ["**/*"] }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ScribaOWS",
+      "artifactName": "ScribaOWS-Setup-${version}-${arch}.${ext}"
+    }
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }

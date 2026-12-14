@@ -572,6 +572,7 @@ window.localApp.onTranscriptionProgress((event) => {
   }
   if (event.type === 'complete') {
     progressPhase = 'done';
+    cancelButton.hidden = true;
     message.textContent = event.message || `${event.count} transcrição${event.count === 1 ? '' : 'ões'} concluída${event.count === 1 ? '' : 's'}. Confira a pasta de saída.`;
     setOverallProgress(100);
   }

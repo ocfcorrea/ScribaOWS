@@ -1,0 +1,1 @@
+"""Workers locais do ScribaOWS."""

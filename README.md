@@ -6,7 +6,7 @@ Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhe
 
 Ao atualizar uma instalação anterior de **Transcrição Local**, o ScribaOWS continua usando a pasta de dados antiga, se ela existir, para manter modelos baixados e a configuração protegida da API. Em instalações novas, os dados ficam em `%APPDATA%\ScribaOWS`.
 
-> **Estado:** protótipo funcional executado pelo código-fonte. Ainda não há instalador ou pacote de distribuição.
+> **Estado:** protótipo funcional com instalador Windows gerável localmente. Nenhuma versão instalável foi publicada no GitHub.
 
 ## O que o aplicativo gera
 
@@ -43,6 +43,12 @@ O script cria `.venv` e instala as bibliotecas Python fixadas em [`requirements.
 ```
 
 O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Para usar **Gemma local**, selecione essa opção na etapa **Recursos** e clique em **Preparar modelo local**; o download do runtime e dos pesos também exige confirmação. Não é necessário instalar Ollama. Se usar uma API remota, o Gemma não precisa ser baixado.
+
+### Instalador Windows
+
+Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.0-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
+
+Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
 ### Fluxo na interface
 

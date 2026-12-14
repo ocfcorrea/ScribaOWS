@@ -23,6 +23,18 @@ const rendererRoot = path.join(__dirname, 'src', 'renderer');
 const workerPath = path.join(__dirname, 'worker', 'transcribe.py');
 const reportWorkerPath = path.join(__dirname, 'worker', 'report.py');
 const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv', 'Scripts', 'python.exe');
+const packagedWorkerPath = app.isPackaged ? path.join(process.resourcesPath, 'worker', 'scriba-worker.exe') : null;
+
+function launchWorker(kind, args, options = {}) {
+  const executable = packagedWorkerPath || pythonPath;
+  const workerArgs = packagedWorkerPath ? [kind, ...args] : [kind === 'speech' ? workerPath : reportWorkerPath, ...args];
+  return spawn(executable, workerArgs, {
+    cwd: packagedWorkerPath ? path.dirname(packagedWorkerPath) : __dirname,
+    windowsHide: true,
+    shell: false,
+    ...options,
+  });
+}
 const selectedPaths = new Map();
 let outputPath = null;
 let modelDirectory = null;
@@ -309,14 +321,12 @@ async function saveRemoteAiConfig(value) {
 
 async function probeWorker() {
   try {
-    await fs.access(pythonPath);
+    await fs.access(packagedWorkerPath || pythonPath);
   } catch {
     return { transcriptionReady: false, cudaAvailable: false, setupRequired: true };
   }
   return new Promise((resolve) => {
-    const child = spawn(pythonPath, [workerPath, '--check', '--download-root', modelDirectory], {
-      windowsHide: true,
-      shell: false,
+    const child = launchWorker('speech', ['--check', '--download-root', modelDirectory], {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     let output = '';
@@ -365,8 +375,9 @@ function createWindow() {
     height: 850,
     minWidth: 900,
     minHeight: 680,
-    backgroundColor: '#f5f7fa',
+    backgroundColor: '#E5EEEE',
     title: 'ScribaOWS',
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -555,10 +566,7 @@ function modelCacheExists(model) {
 
 function runWorker(args, gpuName, hasAnalysis) {
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonPath, args, {
-      cwd: __dirname,
-      windowsHide: true,
-      shell: false,
+    const child = launchWorker('speech', args, {
       stdio: ['ignore', 'pipe', 'ignore'],
       env: { ...process.env, HF_HUB_DISABLE_TELEMETRY: '1' },
     });
@@ -595,7 +603,7 @@ function runWorker(args, gpuName, hasAnalysis) {
 
 function runReportWorker(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonPath, [reportWorkerPath, ...args], { cwd: __dirname, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
+    const child = launchWorker('report', args, { stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
     activeWorker = child;
     let buffer = '';
     let result = null;
@@ -626,7 +634,7 @@ function runReportWorker(args) {
 
 function probeReportWorker() {
   return new Promise((resolve) => {
-    const child = spawn(pythonPath, [reportWorkerPath, '--probe'], { cwd: __dirname, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
+    const child = launchWorker('report', ['--probe'], { stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
     let output = '';
     const timer = setTimeout(() => { child.kill(); resolve(false); }, 10000);
     child.stdout.setEncoding('utf8');
@@ -961,7 +969,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
     }
     const gpuName = await detectedGpuName();
     throwIfCanceled(job);
-    const args = [workerPath, '--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
+    const args = ['--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
     for (const inputPath of inputPaths) args.push('--input', inputPath);
     const transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript');
     throwIfCanceled(job);

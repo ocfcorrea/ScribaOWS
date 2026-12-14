@@ -72,6 +72,7 @@ docs/.obsidian/cache/
 
 # Pacotes de distribuição
 dist/
+.build/
 release/
 coverage/
 *.asar
@@ -82,6 +83,7 @@ coverage/
 *_pautas.md
 !requirements.txt
 !requirements-gpu.txt
+!requirements-build.txt
 screenshots/
 captures/
 capturas_*/

@@ -14,6 +14,10 @@ Notas do cofre Obsidian para o projeto **ScribaOWS**.
 - [[40 - Decisões/ADR-0004 - Modelo local portable|ADR-0004 — runtime de linguagem portable]]
 - [[40 - Decisões/ADR-0005 - API remota opcional|ADR-0005 — API remota opt-in]]
 
+## Distribuição
+
+- [[50 - Distribuição/Instalador Windows|Instalador Windows]]
+
 ## Histórico
 
 - [[90 - Diário/2026-12-13|Diário de desenvolvimento — 2026-12-13]]
