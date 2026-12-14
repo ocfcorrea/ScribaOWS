@@ -46,10 +46,10 @@ O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Para usar
 
 ### Fluxo na interface
 
-1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo e a pasta de saída. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
+1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo e a pasta de saída, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
 2. **Resultado:** escolha um dos cinco modos da tabela acima.
 3. **Recursos:** defina idioma e modelo de fala, CPU/GPU, Gemma local ou provedor remoto. A opção de linha do tempo consolidada vale para o DOCX completo.
-4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra o progresso, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado.
+4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra uma linha de progresso com cores e limites por etapa, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado. Os limites percentuais representam partes planejadas do fluxo; a duração real depende do arquivo e do computador.
 
 Áudio e vídeo aceitos pelo seletor: `mp4`, `m4v`, `mov`, `mkv`, `avi`, `webm`, `mp3`, `wav`, `m4a`, `aac`, `flac`, `ogg`, `opus` e `wma`. A leitura efetiva depende dos codecs presentes no arquivo.
 

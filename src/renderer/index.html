@@ -138,10 +138,12 @@
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>
-      <div class="progress-copy"><strong>Processamento local</strong><span id="progress-message">Aguardando início…</span></div>
+      <div class="progress-heading"><div class="progress-copy"><strong>Andamento do processamento</strong><span id="progress-message">Aguardando início…</span></div><button id="cancel-process" class="button button-cancel" type="button" hidden>Interromper processo</button></div>
       <div class="progress-hardware"><span id="speech-device-flag">Fala: aguardando</span><span id="language-device-flag">IA: aguardando</span></div>
       <div id="progress-eta" class="progress-eta">Tempo restante: calculando após o primeiro progresso</div>
-      <progress id="progress-bar" max="100" value="0"></progress>
+      <div id="progress-stages" class="progress-stages" aria-label="Etapas do processamento"></div>
+      <div id="progress-bar" class="progress-track" role="progressbar" aria-label="Progresso total" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div id="progress-percent" class="progress-percent">0% concluído</div>
     </section>
 
     <section class="wizard-controls" aria-label="Navegação do assistente">

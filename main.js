@@ -449,8 +449,10 @@ ipcMain.handle('output:select', async (event) => {
     properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || !result.filePaths[0]) return null;
-  outputPath = result.filePaths[0];
-  return path.basename(outputPath);
+  const selected = path.resolve(result.filePaths[0]);
+  if (!(await fs.stat(selected)).isDirectory()) throw new Error('O destino escolhido precisa ser uma pasta ou a raiz de uma unidade.');
+  outputPath = selected;
+  return path.basename(selected) || path.parse(selected).root;
 });
 
 ipcMain.handle('app:capabilities', async (event) => {

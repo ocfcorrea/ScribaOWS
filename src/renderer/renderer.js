@@ -6,6 +6,9 @@ const fileCount = document.querySelector('#file-count');
 const outputName = document.querySelector('#output-name');
 const startButton = document.querySelector('#start-process');
 const progressPanel = document.querySelector('#progress-panel');
+const progressBar = document.querySelector('#progress-bar');
+const progressStages = document.querySelector('#progress-stages');
+const cancelButton = document.querySelector('#cancel-process');
 const installLlmButton = document.querySelector('#install-llm');
 const localModelPanel = document.querySelector('.llm-setup');
 const remoteModelPanel = document.querySelector('#remote-model-panel');
@@ -27,11 +30,61 @@ let visualStartedAt = 0;
 let visualPercent = 0;
 let jobErrorMessage = null;
 let currentWizardStep = 1;
+let timelineStages = [];
 const wizardPages = [...document.querySelectorAll('.wizard-page')];
 const wizardTimeline = [...document.querySelectorAll('.timeline-step')];
 const wizardFeedback = document.querySelector('#wizard-feedback');
 const nextStepButton = document.querySelector('#wizard-next');
 const backStepButton = document.querySelector('#wizard-back');
+
+function configureProgressTimeline(mode) {
+  const speech = { label: 'Transcrição', color: '#016D6F' };
+  const analysis = { label: 'Análise de IA', color: '#4E9798' };
+  const visual = { label: 'Capturas e Word', color: '#97C3C4' };
+  const stages = mode === 'complete'
+    ? [{ ...speech, start: 0, end: 55 }, { ...analysis, start: 55, end: 90 }, { ...visual, start: 90, end: 100 }]
+    : mode === 'clean' || mode === 'summary'
+      ? [{ ...speech, start: 0, end: 70 }, { ...analysis, start: 70, end: 100 }]
+      : mode === 'screenshots'
+        ? [{ label: 'Capturas', color: '#016D6F', start: 0, end: 100 }]
+        : mode === 'download'
+          ? [{ label: 'Download do modelo', color: '#016D6F', start: 0, end: 100 }]
+          : [{ ...speech, start: 0, end: 100 }];
+  timelineStages = stages.map((stage) => {
+    const label = document.createElement('div');
+    label.className = 'progress-stage';
+    label.style.flex = '1 1 0';
+    const title = document.createElement('span');
+    title.textContent = stage.label;
+    const range = document.createElement('span');
+    range.className = 'progress-stage-range';
+    range.textContent = `${stage.start}–${stage.end}%`;
+    label.append(title, range);
+    const segment = document.createElement('div');
+    segment.className = 'progress-segment';
+    segment.style.width = `${stage.end - stage.start}%`;
+    const fill = document.createElement('div');
+    fill.className = 'progress-fill';
+    fill.style.background = stage.color;
+    segment.append(fill);
+    return { ...stage, labelNode: label, fillNode: fill, segmentNode: segment };
+  });
+  progressStages.replaceChildren(...timelineStages.map((stage) => stage.labelNode));
+  progressBar.replaceChildren(...timelineStages.map((stage) => stage.segmentNode));
+  setOverallProgress(0);
+}
+
+function setOverallProgress(percent) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  progressBar.setAttribute('aria-valuenow', String(value));
+  document.querySelector('#progress-percent').textContent = `${value}% concluído`;
+  for (const stage of timelineStages) {
+    const local = Math.max(0, Math.min(100, (value - stage.start) / (stage.end - stage.start) * 100));
+    stage.fillNode.style.width = `${local}%`;
+    stage.labelNode.classList.toggle('complete', value >= stage.end);
+    stage.labelNode.classList.toggle('active', value >= stage.start && value < stage.end);
+  }
+}
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -459,7 +512,6 @@ function speechShare() {
 window.localApp.onTranscriptionProgress((event) => {
   progressPanel.hidden = false;
   const message = document.querySelector('#progress-message');
-  const bar = document.querySelector('#progress-bar');
   if (event.type === 'status') message.textContent = event.message;
   if (event.device === 'cuda' || event.device === 'cpu') {
     document.querySelector('#speech-device-flag').textContent = event.device === 'cuda' ? `Fala: GPU ${event.gpuName || capabilities.gpuName || 'NVIDIA'}` : 'Fala: CPU';
@@ -469,15 +521,15 @@ window.localApp.onTranscriptionProgress((event) => {
     fileStartedAt = Date.now();
     speechPercent = 0;
     message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}…`;
-    bar.value = Math.round((event.index - 1) / event.count * speechShare());
+    setOverallProgress((event.index - 1) / event.count * speechShare());
   }
   if (event.type === 'progress') {
     speechPercent = event.percent;
     message.textContent = `Transcrevendo gravação ${event.index} de ${event.count}… ${event.percent}%`;
-    bar.value = Math.round(((event.index - 1) + event.percent / 100) / event.count * speechShare());
+    setOverallProgress(((event.index - 1) + event.percent / 100) / event.count * speechShare());
   }
   if (event.type === 'speech-complete') {
-    bar.value = speechShare();
+    setOverallProgress(speechShare());
     message.textContent = 'Transcrição concluída. Preparando a análise.';
   }
   if (event.type === 'analysis-loading') {
@@ -494,21 +546,21 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'analysis-progress') {
     analysisCompleted = event.completed;
     analysisTotal = event.total;
-    bar.value = speechShare() + Math.round((selectedMode() === 'complete' ? 35 : 30) * event.completed / Math.max(1, event.total));
+    setOverallProgress(speechShare() + (selectedMode() === 'complete' ? 35 : 30) * event.completed / Math.max(1, event.total));
     message.textContent = `Análise: etapa ${event.completed} de ${event.total} concluída.`;
   }
   if (event.type === 'visual-start') {
     progressPhase = 'visual';
     visualStartedAt = Date.now();
     visualPercent = 0;
-    bar.value = selectedMode() === 'complete' ? 90 : 0;
+    setOverallProgress(selectedMode() === 'complete' ? 90 : 0);
     message.textContent = 'Extraindo capturas e montando o documento…';
   }
   if (event.type === 'visual-progress') {
     progressPhase = 'visual';
     if (!visualStartedAt) visualStartedAt = Date.now();
     visualPercent = Math.min(100, Math.round(((event.index - 1) + event.seconds / Math.max(event.duration, 0.1)) / event.count * 100));
-    bar.value = Math.round((selectedMode() === 'complete' ? 90 : 0) + visualPercent * (selectedMode() === 'complete' ? 10 : 1));
+    setOverallProgress((selectedMode() === 'complete' ? 90 : 0) + visualPercent * (selectedMode() === 'complete' ? 0.1 : 1));
     message.textContent = `Capturando imagens da gravação ${event.index} de ${event.count}… ${visualPercent}%`;
   }
   if (event.type === 'capture-complete') message.textContent = `Imagens da gravação ${event.index} de ${event.count} salvas. Total: ${event.captures}.`;
@@ -518,7 +570,7 @@ window.localApp.onTranscriptionProgress((event) => {
   if (event.type === 'complete') {
     progressPhase = 'done';
     message.textContent = event.message || `${event.count} transcrição${event.count === 1 ? '' : 'ões'} concluída${event.count === 1 ? '' : 's'}. Confira a pasta de saída.`;
-    bar.value = 100;
+    setOverallProgress(100);
   }
   if (event.type === 'error') { progressPhase = 'failed'; jobErrorMessage = event.message; message.textContent = event.message; }
   updateTiming();
@@ -548,21 +600,21 @@ function showLanguageModelState(state) {
 window.localApp.onLanguageModelProgress((event) => {
   progressPanel.hidden = false;
   const message = document.querySelector('#progress-message');
-  const bar = document.querySelector('#progress-bar');
   if (event.type === 'status') message.textContent = event.message;
   if (event.type === 'download') {
     message.textContent = `Baixando ${event.label}: ${event.percent}%`;
-    bar.value = event.percent;
+    setOverallProgress(event.percent);
   }
   if (event.type === 'complete') {
     message.textContent = event.message;
-    bar.value = 100;
+    setOverallProgress(100);
   }
   if (event.type === 'error') message.textContent = event.message;
 });
 
 installLlmButton.addEventListener('click', async () => {
   if (llmInstalling) return;
+  configureProgressTimeline('download');
   llmInstalling = true;
   installLlmButton.disabled = true;
   if (llmReady) {
@@ -595,6 +647,7 @@ installLlmButton.addEventListener('click', async () => {
 
 startButton.addEventListener('click', async () => {
   if (startButton.disabled) return;
+  configureProgressTimeline(selectedMode());
   isRunning = true;
   jobStartedAt = Date.now();
   progressPhase = selectedMode() === 'screenshots' ? 'visual' : 'speech';
@@ -614,7 +667,7 @@ startButton.addEventListener('click', async () => {
   wizardFeedback.textContent = selectedMode() === 'clean' ? 'Transcrevendo e limpando…' : selectedMode() === 'summary' ? 'Transcrevendo e preparando pautas…' : selectedMode() === 'screenshots' ? 'Extraindo capturas…' : selectedMode() === 'complete' ? 'Preparando relatório completo…' : 'Transcrição em andamento…';
   progressPanel.hidden = false;
   document.querySelector('#progress-message').textContent = selectedMode() === 'screenshots' ? 'Abrindo vídeo para extrair imagens…' : 'Preparando o modelo de fala…';
-  document.querySelector('#progress-bar').value = 0;
+  setOverallProgress(0);
   document.querySelector('#speech-device-flag').textContent = selectedMode() === 'screenshots' ? 'Capturas: CPU' : 'Fala: detectando dispositivo…';
   document.querySelector('#language-device-flag').textContent = ['transcript', 'screenshots'].includes(selectedMode()) ? 'IA: não necessária' : selectedLlmBackend() === 'remote' ? 'IA: remota, aguardando' : 'Gemma: aguardando';
   updateTiming();
