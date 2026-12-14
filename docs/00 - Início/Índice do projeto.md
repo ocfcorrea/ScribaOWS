@@ -17,4 +17,5 @@ Notas do cofre Obsidian para o projeto **Transcrição Local**.
 ## Histórico
 
 - [[90 - Diário/2026-12-13|Diário de desenvolvimento — 2026-12-13]]
+- [[90 - Diário/2026-12-14|Diário de desenvolvimento — 2026-12-14]]
 
