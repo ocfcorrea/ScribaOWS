@@ -15,7 +15,7 @@ body { margin: 0; min-width: 900px; }
 button, select { font: inherit; }
 .topbar { height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 48px; background: #F8FAFA; border-bottom: 1px solid #E5EEEE; }
 .brand { display: flex; align-items: center; gap: 11px; color: #102020; font-size: 17px; text-decoration: none; letter-spacing: -.3px; }
-.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: white; background: linear-gradient(145deg,#4E9798,#016D6F); font-weight: 750; }
+.brand-mark { display: block; width: 42px; height: 42px; object-fit: cover; border-radius: 11px; }
 .brand strong { color: var(--blue); }
 .privacy-pill { display: flex; align-items: center; gap: 8px; color: #1D3B3B; background: #F8FAFA; padding: 8px 12px; border-radius: 18px; font-size: 12px; font-weight: 600; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #3B7778; }

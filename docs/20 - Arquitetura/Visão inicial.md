@@ -1,4 +1,4 @@
-﻿# Visão de arquitetura inicial
+# Visão de arquitetura inicial
 
 ## Direção
 
@@ -6,7 +6,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 
 ## Protótipo atual
 
-- Janela Electron com protocolo local `app://ui` e lista permitida de três recursos estáticos.
+- Janela Electron com protocolo local `app://ui` e lista permitida de quatro recursos estáticos.
 - Renderer sem acesso direto ao Node; `contextIsolation`, sandbox e Node integration desligada.
 - Preload expõe apenas operações IPC específicas.
 - Processo principal abre seletores nativos, valida a origem IPC e mantém caminhos de mídia/saída em memória.

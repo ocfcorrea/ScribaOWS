@@ -377,7 +377,7 @@ function createWindow() {
     minHeight: 680,
     backgroundColor: '#E5EEEE',
     title: 'ScribaOWS',
-    icon: path.join(__dirname, 'assets', 'icon.ico'),
+    icon: path.join(__dirname, 'assets', 'robo-close.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -412,11 +412,13 @@ app.whenReady().then(async () => {
       ['/index.html', 'text/html; charset=utf-8'],
       ['/styles.css', 'text/css; charset=utf-8'],
       ['/renderer.js', 'text/javascript; charset=utf-8'],
+      ['/brand.png', 'image/png'],
     ]);
     const contentType = allowedAssets.get(url.pathname);
     if (!contentType) return new Response('Not found', { status: 404 });
     try {
-      const contents = await fs.readFile(path.join(rendererRoot, url.pathname.slice(1)));
+      const filePath = url.pathname === '/brand.png' ? path.join(__dirname, 'assets', 'robo-completo.png') : path.join(rendererRoot, url.pathname.slice(1));
+      const contents = await fs.readFile(filePath);
       return new Response(contents, { headers: { 'Content-Type': contentType } });
     } catch {
       return new Response('Not found', { status: 404 });
