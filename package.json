@@ -27,6 +27,8 @@
     },
     "appx": {
       "applicationId": "ScribaOWS",
+      "identityName": "OCorrea.ScribaOWS",
+      "publisher": "CN=1CCF351D-DDBA-4442-A3DE-63AA34670B17",
       "displayName": "ScribaOWS",
       "publisherDisplayName": "Oswaldo Correa Filho",
       "backgroundColor": "#016D6F",

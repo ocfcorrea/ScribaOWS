@@ -8,7 +8,7 @@ Este checklist registra as verificações para distribuir o instalador EXE ou su
 - [ ] Revisar fluxos de privacidade: processamento local sem telemetria; confirmação remota depois da revisão; OCR remoto só quando marcado.
 - [ ] Resolver as obrigações de licença dos binários realmente empacotados, especialmente FFmpeg no wheel PyAV; incluir avisos e textos de licenças aplicáveis.
 - [ ] Gerar candidato de instalador, verificar hash e executar análise antivírus de distribuição.
-- [ ] **Microsoft Store:** reservar nome, configurar identidade e editor oficiais, substituir os ícones AppX genéricos e executar o Windows App Certification Kit.
+- [ ] **Microsoft Store:** conferir no Partner Center a identidade e o editor já configurados, substituir os ícones AppX genéricos e executar o Windows App Certification Kit.
 - [ ] **Microsoft Store:** validar em instalação de teste o worker Python de arquivo único e confirmar a aceitação do download opcional do runtime `llama.cpp` pelas políticas de certificação.
 - [ ] **Microsoft Store, por último:** submeter manualmente o AppX/MSIX para certificação e assinatura gratuita pela Microsoft.
 - [ ] **EXE fora da Store, por último:** fazer o build com assinatura configurada, assinar o worker e o executável antes de empacotá-los, assinar o instalador e verificar as três assinaturas.

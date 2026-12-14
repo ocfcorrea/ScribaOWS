@@ -52,7 +52,7 @@ Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scrip
 
 ### Pacote para a Microsoft Store
 
-Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. O AppX gerado é um **candidato de teste sem assinatura**. Após reservar o nome no Partner Center, gere o pacote com os dados oficiais de identidade e editor usando `.\scripts\build-windows.ps1 -Store -StoreIdentityName 'IDENTIDADE_DO_PARTNER_CENTER' -StorePublisher 'EDITOR_DO_PARTNER_CENTER'`. A Microsoft assina gratuitamente o pacote MSIX/AppX aprovado na Store; o instalador EXE distribuído fora dela continua exigindo assinatura própria. Consulte o [guia da Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) para as etapas e pendências de publicação.
+Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. A identidade `OCorrea.ScribaOWS` e o Publisher informado pelo responsável já estão configurados no build. O AppX gerado ainda é um **candidato de teste sem assinatura**. A Microsoft assina gratuitamente o pacote MSIX/AppX aprovado na Store; o instalador EXE distribuído fora dela continua exigindo assinatura própria. Consulte o [guia da Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) para as etapas e pendências de publicação.
 
 ### Fluxo na interface
 
