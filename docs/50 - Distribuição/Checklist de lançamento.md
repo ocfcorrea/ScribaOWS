@@ -1,11 +1,14 @@
 # Checklist de lançamento
 
-Este checklist registra as verificações para distribuir um instalador a outras pessoas. O arquivo gerado em `dist/` é local e não deve ser publicado antes de concluir as etapas.
+Este checklist registra as verificações para distribuir o instalador EXE ou submeter um pacote à Microsoft Store. Os arquivos gerados em `dist/` são locais e ainda não são versões publicadas.
 
-- [ ] Instalar em Windows limpo sem Node.js, Python ou GPU dedicada; testar transcrição com modelo Tiny/Base, OCR, DOCX, revisão e interrupção.
+- [ ] Instalar em Windows limpo sem Node.js, Python ou GPU dedicada; testar transcrição com modelos leves, OCR, DOCX, revisão e interrupção.
 - [ ] Testar em Windows com NVIDIA usando a variante `-IncludeNvidia`; conferir uso efetivo de CUDA e fallback CPU.
 - [ ] Conferir atalhos, desinstalação, espaço em disco, download interrompido e nomes/caminhos com caracteres especiais.
 - [ ] Revisar fluxos de privacidade: processamento local sem telemetria; confirmação remota depois da revisão; OCR remoto só quando marcado.
 - [ ] Resolver as obrigações de licença dos binários realmente empacotados, especialmente FFmpeg no wheel PyAV; incluir avisos e textos de licenças aplicáveis.
 - [ ] Gerar candidato de instalador, verificar hash e executar análise antivírus de distribuição.
-- [ ] **Por último: fazer o build de distribuição com assinatura configurada. Assinar o worker e o executável antes de empacotá-los no instalador; assinar o instalador gerado e verificar as três assinaturas.**
+- [ ] **Microsoft Store:** reservar nome, configurar identidade e editor oficiais, substituir os ícones AppX genéricos e executar o Windows App Certification Kit.
+- [ ] **Microsoft Store:** validar em instalação de teste o worker Python de arquivo único e confirmar a aceitação do download opcional do runtime `llama.cpp` pelas políticas de certificação.
+- [ ] **Microsoft Store, por último:** submeter manualmente o AppX/MSIX para certificação e assinatura gratuita pela Microsoft.
+- [ ] **EXE fora da Store, por último:** fazer o build com assinatura configurada, assinar o worker e o executável antes de empacotá-los, assinar o instalador e verificar as três assinaturas.

@@ -1,5 +1,8 @@
 param(
-    [switch]$IncludeNvidia
+    [switch]$IncludeNvidia,
+    [switch]$Store,
+    [string]$StoreIdentityName,
+    [string]$StorePublisher
 )
 
 $ErrorActionPreference = 'Stop'
@@ -7,20 +10,29 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $venvPython = Join-Path $repoRoot '.venv\Scripts\python.exe'
 $builder = Join-Path $repoRoot 'node_modules\.bin\electron-builder.cmd'
 $buildRoot = Join-Path $repoRoot '.build'
-$workerBundle = Join-Path $buildRoot 'py\scriba-worker\scriba-worker.exe'
+$workerDist = if ($Store) { Join-Path $buildRoot 'py-store\worker' } else { Join-Path $buildRoot 'py' }
+$workerBundle = if ($Store) { Join-Path $workerDist 'scriba-worker.exe' } else { Join-Path $workerDist 'scriba-worker\scriba-worker.exe' }
+
+if (($StoreIdentityName -or $StorePublisher) -and (-not $Store -or -not $StoreIdentityName -or -not $StorePublisher)) {
+    throw 'Informe -Store, -StoreIdentityName e -StorePublisher juntos.'
+}
 
 if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) { throw 'Execute .\scripts\setup-local.ps1 antes de gerar o instalador.' }
 if (-not (Test-Path -LiteralPath $builder -PathType Leaf)) { throw 'Execute npm ci antes de gerar o instalador.' }
 
+$ErrorActionPreference = 'Continue'
 & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $repoRoot 'requirements-build.txt')
-if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar o empacotador Python.' }
+$pipExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($pipExit -ne 0) { throw 'Não foi possível preparar o empacotador Python.' }
 
+$pyMode = if ($Store) { '--onefile' } else { '--onedir' }
 $pyArgs = @(
-    '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--console',
+    '-m', 'PyInstaller', '--noconfirm', '--clean', $pyMode, '--console',
     '--name', 'scriba-worker', '--paths', $repoRoot,
-    '--distpath', (Join-Path $buildRoot 'py'),
-    '--workpath', (Join-Path $buildRoot 'py-work'),
-    '--specpath', (Join-Path $buildRoot 'py-spec'),
+    '--distpath', $workerDist,
+    '--workpath', (Join-Path $buildRoot $(if ($Store) { 'py-store\work' } else { 'py-work' })),
+    '--specpath', (Join-Path $buildRoot $(if ($Store) { 'py-store\spec' } else { 'py-spec' })),
     '--collect-all', 'faster_whisper',
     '--collect-binaries', 'ctranslate2',
     '--collect-binaries', 'av',
@@ -42,8 +54,11 @@ if ($IncludeNvidia) {
 }
 
 $pyArgs += (Join-Path $repoRoot 'worker\launcher.py')
+$ErrorActionPreference = 'Continue'
 & $venvPython @pyArgs
-if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar os workers Python.' }
+$pyExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($pyExit -ne 0) { throw 'Falha ao empacotar os workers Python.' }
 if (-not (Test-Path -LiteralPath $workerBundle -PathType Leaf)) { throw 'O worker empacotado não foi encontrado.' }
 
 $speechProbe = & $workerBundle speech --check --download-root (Join-Path $buildRoot 'model-probe') | ConvertFrom-Json
@@ -53,10 +68,35 @@ if ($LASTEXITCODE -ne 0 -or -not $reportProbe.ready) { throw 'O worker empacotad
 
 Push-Location $repoRoot
 try {
-    & $builder --win nsis --x64 --publish never
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador NSIS.' }
+    if ($Store) {
+        # AppX reserves OPC paths such as _rels. A single-file worker keeps
+        # python-docx templates inside the PyInstaller archive.
+        $config = Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json
+        $config.build.extraResources[0].from = '.build/py-store/worker'
+        if ($StoreIdentityName) {
+            $config.build.appx | Add-Member -NotePropertyName identityName -NotePropertyValue $StoreIdentityName -Force
+            $config.build.appx | Add-Member -NotePropertyName publisher -NotePropertyValue $StorePublisher -Force
+        }
+        $storeConfig = Join-Path $buildRoot 'store-config.json'
+        $config.build | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $storeConfig -Encoding UTF8
+        $ErrorActionPreference = 'Continue'
+        & $builder --config $storeConfig --win appx --x64 --publish never
+        $buildExit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($buildExit -ne 0) { throw 'Falha ao gerar o pacote da Microsoft Store.' }
+    } else {
+        $ErrorActionPreference = 'Continue'
+        & $builder --win nsis --x64 --publish never
+        $buildExit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($buildExit -ne 0) { throw 'Falha ao gerar o instalador NSIS.' }
+    }
 } finally {
     Pop-Location
 }
 
-Write-Output 'Instalador criado em dist/. O instalador oferece atalho na área de trabalho.'
+if ($Store) {
+    Write-Output 'Pacote AppX/MSIX de teste criado em dist/. O envio à Microsoft Store é manual.'
+} else {
+    Write-Output 'Instalador criado em dist/. O instalador oferece atalho na área de trabalho.'
+}

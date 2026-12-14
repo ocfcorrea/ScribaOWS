@@ -4,11 +4,13 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "author": "Oswaldo Correa Filho",
   "description": "Aplicativo local para transcrever gravações e gerar documentos de estudo.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
+    "dist:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1",
+    "dist:store": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Store"
   },
   "build": {
     "appId": "com.github.ocfcorrea.scribaows",
@@ -22,6 +24,13 @@
     "win": {
       "icon": "assets/robo-close.ico",
       "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "appx": {
+      "applicationId": "ScribaOWS",
+      "displayName": "ScribaOWS",
+      "publisherDisplayName": "Oswaldo Correa Filho",
+      "backgroundColor": "#016D6F",
+      "languages": ["pt-BR"]
     },
     "nsis": {
       "oneClick": false,

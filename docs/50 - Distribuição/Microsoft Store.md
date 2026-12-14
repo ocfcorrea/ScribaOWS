@@ -1,0 +1,36 @@
+# Microsoft Store
+
+O projeto pode gerar um pacote AppX, formato aceito pelo fluxo MSIX da Microsoft Store. **O pacote atual é um candidato sem assinatura, criado localmente; nenhuma submissão ou publicação foi feita.** A Microsoft assina gratuitamente o pacote aprovado nesse fluxo. Essa vantagem não se aplica ao instalador EXE distribuído diretamente ou submetido como EXE.
+
+## Gerar um candidato
+
+No PowerShell, na raiz do projeto:
+
+```powershell
+npm ci
+.\scripts\setup-local.ps1
+npm run dist:store
+```
+
+O arquivo `dist/ScribaOWS 0.1.0.appx` contém Electron e um worker Python para fala, OCR e Word. O worker usa o modo de arquivo único do PyInstaller, pois o AppX reserva nomes como `_rels`, presentes no modelo interno do `python-docx`. Quem instala não precisa de Node.js nem Python. Os modelos de fala e Gemma continuam fora do pacote e exigem confirmação antes de baixar. Sem CUDA empacotado, a transcrição funciona na CPU; há uma variante com `-IncludeNvidia`, maior, para avaliação separada.
+
+## Preparar a identidade oficial
+
+1. Crie a conta de desenvolvedor no [Partner Center](https://learn.microsoft.com/en-us/windows/apps/publish/get-started) e reserve o nome do aplicativo. O cadastro e a submissão são feitos pelo responsável pelo projeto.
+2. Copie **Package/Identity/Name** e **Publisher** exatamente como aparecem no Partner Center. Gere novamente com os valores reais:
+
+```powershell
+.\scripts\build-windows.ps1 -Store -StoreIdentityName 'NOME_EXATO' -StorePublisher 'CN=EDITOR_EXATO'
+```
+
+3. Antes de submeter, substitua os ícones de exemplo do AppX por artes do ScribaOWS nas dimensões exigidas: `StoreLogo.png` 50×50, `Square44x44Logo.png` 44×44, `Square150x150Logo.png` 150×150 e `Wide310x150Logo.png` 310×150. O `electron-builder` usa imagens genéricas quando esses arquivos não existem. Os ícones atuais do EXE e da interface já são os do produto.
+4. Revise o [[Checklist de lançamento]] e o [[Inventário de licenças]]. Execute o Windows App Certification Kit e teste o pacote em uma instalação limpa, inclusive downloads, execução do worker, gravações sintéticas, cancelamento e DOCX. Confirme com a certificação da Store se o download opcional do runtime `llama.cpp` é aceito. O build local comprova a criação do AppX e os diagnósticos do worker; não comprova aprovação pela Store nem instalação de um pacote assinado.
+5. Faça a submissão manual no Partner Center. Nenhum script deste repositório envia artefatos ou configura publicação automática.
+
+O nome de identidade padrão do build de teste é provisório. Um AppX sem assinatura da Store não é instalável por usuários comuns como um aplicativo publicado. Evite distribuir esse candidato como versão final.
+
+## Referências
+
+- [Assinatura de pacotes MSIX na Store](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
+- [Introdução à publicação na Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/get-started)
+- [Configuração AppX e imagens no electron-builder](https://www.electron.build/v26/docs/appx/)

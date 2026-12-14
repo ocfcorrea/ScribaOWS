@@ -6,7 +6,7 @@ Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhe
 
 Ao atualizar uma instalação anterior de **Transcrição Local**, o ScribaOWS continua usando a pasta de dados antiga, se ela existir, para manter modelos baixados e a configuração protegida da API. Em instalações novas, os dados ficam em `%APPDATA%\ScribaOWS`.
 
-> **Estado:** protótipo funcional com instalador Windows gerável localmente. Nenhuma versão instalável foi publicada no GitHub.
+> **Estado:** protótipo funcional com instalador Windows e pacote AppX para teste local. Nenhuma versão foi publicada no GitHub nem na Microsoft Store.
 
 ## O que o aplicativo gera
 
@@ -42,7 +42,7 @@ O script cria `.venv` e instala as bibliotecas Python fixadas em [`requirements.
 .\scripts\setup-local.ps1 -EnableNvidia
 ```
 
-O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Para usar **Gemma local**, selecione essa opção na etapa **Recursos** e clique em **Preparar modelo local**; o download do runtime e dos pesos também exige confirmação. Não é necessário instalar Ollama. Se usar uma API remota, o Gemma não precisa ser baixado.
+O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao iniciar um resultado que usa **Gemma local**, ele confere o runtime e o modelo e pede autorização antes de baixar o que faltar. Não é necessário instalar Ollama. Se usar uma API remota, o Gemma não precisa ser baixado.
 
 ### Instalador Windows
 
@@ -50,14 +50,18 @@ Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para cr
 
 Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
+### Pacote para a Microsoft Store
+
+Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. O AppX gerado é um **candidato de teste sem assinatura**. Após reservar o nome no Partner Center, gere o pacote com os dados oficiais de identidade e editor usando `.\scripts\build-windows.ps1 -Store -StoreIdentityName 'IDENTIDADE_DO_PARTNER_CENTER' -StorePublisher 'EDITOR_DO_PARTNER_CENTER'`. A Microsoft assina gratuitamente o pacote MSIX/AppX aprovado na Store; o instalador EXE distribuído fora dela continua exigindo assinatura própria. Consulte o [guia da Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) para as etapas e pendências de publicação.
+
 ### Fluxo na interface
 
 1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo e a pasta de saída, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
 2. **Resultado:** escolha um dos cinco modos da tabela acima.
-3. **Recursos:** defina idioma e modelo de fala, CPU/GPU, Gemma local ou provedor remoto. A opção **Automático** recomenda um modelo de fala usando RAM livre e, quando houver CUDA, VRAM livre; é possível escolher outro modelo manualmente. O diagnóstico mostra também espaço livre no destino e na pasta de modelos. As estimativas de download e memória são aproximadas. Marque **Exportar legendas SRT e VTT** se precisar desses arquivos. A opção de linha do tempo consolidada vale para o DOCX completo.
+3. **Recursos:** defina idioma, qualidade da transcrição, processamento por GPU ou CPU e IA local ou remota. Os nomes das opções de fala mostram o efeito esperado em velocidade, memória e qualidade. Clique em `?` ao lado de cada opção para uma explicação curta. **Automático** recomenda o modelo de fala conforme RAM e, se disponível, VRAM; é possível escolher outro manualmente. O diagnóstico mostra espaço livre no destino e na pasta de modelos. As estimativas de download e memória são aproximadas. A revisão da transcrição já vem marcada para que você possa conferir nomes e palavras antes do resumo ou Word. Marque **Criar legendas para o vídeo** se precisar de SRT e VTT. A opção de linha do tempo consolidada vale para o DOCX completo.
 4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra uma linha de progresso com cores e limites por etapa, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado. Os limites percentuais representam partes planejadas do fluxo; a duração real depende do arquivo e do computador. Use **Interromper processo** para cancelar; arquivos já concluídos podem permanecer na pasta de saída.
 
-Se marcar **Revisar a transcrição**, o processo pausa depois do reconhecimento. A interface mostra até 60 segmentos por página, permitindo corrigir somente o texto; os timestamps ficam fixos. A gravação não é carregada na interface. O TXT original permanece intacto; se houver correções, uma cópia `_corrigida.txt` alimenta o resumo e o DOCX. Quando SRT/VTT estiverem habilitados, também serão criadas versões corrigidas das legendas. No modo remoto, a confirmação de envio aparece **depois** da revisão.
+Com **Revisar a transcrição** marcado, o processo pausa depois do reconhecimento. A interface mostra até 60 segmentos por página, permitindo corrigir somente o texto; os timestamps ficam fixos. A gravação não é carregada na interface. O TXT original permanece intacto; se houver correções, uma cópia `_corrigida.txt` alimenta o resumo e o DOCX. Quando SRT/VTT estiverem habilitados, também serão criadas versões corrigidas das legendas. No modo remoto, a confirmação de envio aparece **depois** da revisão.
 
 Áudio e vídeo aceitos pelo seletor: `mp4`, `m4v`, `mov`, `mkv`, `avi`, `webm`, `mp3`, `wav`, `m4a`, `aac`, `flac`, `ogg`, `opus` e `wma`. A leitura efetiva depende dos codecs presentes no arquivo.
 
@@ -109,4 +113,4 @@ As decisões técnicas, o modelo de segurança e o histórico estão no [índice
 
 O código deste projeto está sob a [licença MIT](LICENSE). Ela não altera as licenças dos modelos, do runtime nem das dependências. Antes de distribuir um instalador, revise os avisos e as licenças desses componentes. Há um [relato sobre componentes FFmpeg sob GPL em wheels do PyAV](https://github.com/PyAV-Org/PyAV/issues/2270); a licença do código PyAV não determina sozinha a licença do binário distribuído.
 
-Antes de publicar um instalador, siga o [checklist de lançamento](<docs/50 - Distribuição/Checklist de lançamento.md>). A **assinatura digital está registrada como última etapa**, após os testes e a revisão das licenças.
+Antes de publicar, siga o [checklist de lançamento](<docs/50 - Distribuição/Checklist de lançamento.md>). Na rota da Store, a Microsoft assina o pacote aprovado; para distribuição direta do EXE, a assinatura própria permanece como última etapa, após testes e revisão das licenças.
