@@ -30,6 +30,11 @@ def synthetic_video(destination: Path) -> None:
 
 
 class ReportTest(unittest.TestCase):
+    def test_probe_reports_dependencies_ready(self) -> None:
+        worker = Path(__file__).resolve().parents[1] / "worker" / "report.py"
+        result = subprocess.run([sys.executable, str(worker), "--probe"], capture_output=True, text=True, check=True)
+        self.assertIn('"ready": true', result.stdout)
+
     def test_capture_mode_cli(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

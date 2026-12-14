@@ -189,6 +189,9 @@ def make_report(output: Path, inputs: list[Path], transcript_paths: list[Path], 
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--probe"]:
+        emit("probe", ready=True)
+        return 0
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("screenshots", "complete"), required=True)
     parser.add_argument("--input", action="append", required=True)

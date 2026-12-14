@@ -39,6 +39,8 @@ Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
 
 No assistente, selecione um ou mais arquivos diretamente no disco, escolha a pasta de saída, o resultado desejado e os recursos. A opção **Concatenar gravações** soma as durações no DOCX; desmarque para manter os horários individuais. Capturas cria uma pasta de JPEG e um manifesto JSON. Completo também cria TXT original, TXT limpo, resumo Markdown e um DOCX. Abra o DOCX no Word e atualize o campo de sumário para calcular os números de página após a paginação da máquina. O aplicativo marca o campo para atualização ao abrir.
 
+A revisão verifica os componentes de fala, imagens/Word e IA separadamente. Se a instalação foi feita antes da inclusão dos modos visuais, execute novamente `.\scripts\setup-local.ps1` e reinicie o aplicativo. O processamento é bloqueado antes de começar caso faltem as bibliotecas de capturas/DOCX.
+
 As capturas usam diferenças visuais locais e examinam até cerca de 120 pontos por gravação. Não há OCR nem interpretação automática dos slides: texto, fórmulas, códigos e diagramas visíveis precisam de conferência humana. O resumo é gerado a partir da transcrição de áudio; portanto, ele não descreve conteúdo que apareça apenas na tela. A transcrição original fica preservada no DOCX junto às imagens para auditoria, além da versão limpa criada por IA.
 
 Para verificar o gerador com vídeos criados pelo próprio teste, sem mídia pessoal:

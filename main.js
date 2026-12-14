@@ -448,8 +448,8 @@ ipcMain.handle('output:select', async (event) => {
 
 ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
-  const [state, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
-  return { ...state, gpuName, localLlm, remoteAi, rendererNetworkEnabled: false };
+  const [state, visualReady, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), probeReportWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
+  return { ...state, visualReady, gpuName, localLlm, remoteAi, rendererNetworkEnabled: false };
 });
 
 ipcMain.handle('remote-ai:save', async (event, config) => {
@@ -583,6 +583,22 @@ function runReportWorker(args) {
       if (activeWorker === child) activeWorker = null;
       if (code === 0 && result) resolve(result);
       else reject(new Error(errorMessage || 'A extração visual ou geração do documento foi interrompida.'));
+    });
+  });
+}
+
+function probeReportWorker() {
+  return new Promise((resolve) => {
+    const child = spawn(pythonPath, [reportWorkerPath, '--probe'], { cwd: __dirname, windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
+    let output = '';
+    const timer = setTimeout(() => { child.kill(); resolve(false); }, 10000);
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { output += chunk; if (output.length > 4096) child.kill(); });
+    child.once('error', () => { clearTimeout(timer); resolve(false); });
+    child.once('close', (code) => {
+      clearTimeout(timer);
+      try { resolve(code === 0 && JSON.parse(output.trim()).ready === true); }
+      catch { resolve(false); }
     });
   });
 }
@@ -852,6 +868,9 @@ ipcMain.handle('transcription:start', async (event, options) => {
     const capabilities = await probeWorker();
     if (!capabilities.transcriptionReady) throw new Error('Instale o mecanismo local pelo comando indicado no README e reinicie o aplicativo.');
     if (device === 'cuda' && !capabilities.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
+  }
+  if (['screenshots', 'complete'].includes(options.mode) && !(await probeReportWorker())) {
+    throw new Error('Instale os componentes de imagens e Word com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.');
   }
 
   if (options.mode !== 'screenshots' && !(await modelCacheExists(model))) {

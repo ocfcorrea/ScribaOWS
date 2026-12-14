@@ -107,6 +107,7 @@ function updateAction() {
   const mode = selectedMode();
   const llmMode = ['clean', 'summary', 'complete'].includes(mode);
   const needsSpeech = mode !== 'screenshots';
+  const needsVisual = ['screenshots', 'complete'].includes(mode);
   const selectedLlmReady = selectedLlmBackend() === 'remote' ? remoteAiConfig.configured : capabilities.localLlm?.ready;
   const gpuUnavailable = needsSpeech && document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
   const hasVideo = [...files.values()].some((file) => /\.(mp4|m4v|mov|mkv|avi|webm)$/i.test(file.name));
@@ -115,6 +116,7 @@ function updateAction() {
     { label: `${files.size} gravação${files.size === 1 ? '' : 'ões'} selecionada${files.size === 1 ? '' : 's'}`, ok: files.size > 0 },
     { label: outputSelected ? 'Pasta de saída escolhida' : 'Escolha a pasta de saída', ok: outputSelected },
     { label: !needsSpeech ? 'Capturas não precisam do mecanismo de fala' : capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: !needsSpeech || Boolean(capabilities.transcriptionReady) },
+    { label: !needsVisual ? 'Componentes de imagens e Word não necessários' : capabilities.visualReady ? 'Componentes de imagens e Word prontos' : 'Instale os componentes de imagens e Word', ok: !needsVisual || Boolean(capabilities.visualReady) },
     { label: mode !== 'screenshots' || hasVideo ? 'Tipo de arquivo adequado' : 'Selecione pelo menos um arquivo de vídeo', ok: mode !== 'screenshots' || hasVideo },
     { label: !llmMode ? 'O resultado escolhido não precisa do Gemma nem de API' : selectedLlmBackend() === 'remote' ? (remoteAiConfig.configured ? `API remota configurada: ${remoteAiConfig.providerName}` : 'Configure uma API remota') : (capabilities.localLlm?.ready ? 'Gemma local e runtime instalados' : 'Instale o Gemma e o runtime local'), ok: !llmMode || Boolean(selectedLlmReady) },
     { label: !needsSpeech ? 'Dispositivo de fala não necessário' : document.querySelector('#device').value !== 'cuda' ? 'Dispositivo de fala disponível' : 'CUDA NVIDIA disponível', ok: !gpuUnavailable },
@@ -141,6 +143,7 @@ function updateAction() {
   if (!files.size) guidance.push({ message: 'Adicione pelo menos um áudio ou vídeo.', step: 1, action: 'Abrir Gravações' });
   if (!outputSelected) guidance.push({ message: 'Escolha a pasta de destino dos arquivos gerados.', step: 1, action: 'Escolher destino' });
   if (needsSpeech && !capabilities.transcriptionReady) guidance.push({ message: 'Para transcrever áudio também é necessário o Whisper. Execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.', step: 3, action: 'Ver Recursos' });
+  if (needsVisual && !capabilities.visualReady) guidance.push({ message: 'Para capturas e DOCX, execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo.', step: 3, action: 'Instalar componentes' });
   if (mode === 'screenshots' && !hasVideo) guidance.push({ message: 'O modo Capturas precisa de uma gravação com vídeo.', step: 1, action: 'Escolher vídeo' });
   if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'local') guidance.push({ message: 'O modo escolhido precisa do Gemma e do runtime local. Em Recursos, prepare o modelo; se acabou de baixá-lo e o estado não atualizou, reinicie o aplicativo.', step: 3, action: 'Abrir Recursos' });
   if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'remote') guidance.push({ message: 'O modo escolhido precisa de uma API. Em Recursos, configure provedor, modelo e chave; o envio de texto pede confirmação antes de cada tarefa.', step: 3, action: 'Configurar API' });
@@ -170,6 +173,11 @@ function updateAction() {
     : capabilities.transcriptionReady
     ? 'O motor Whisper está pronto. A transcrição de áudio/vídeo é local e usa o mecanismo indicado abaixo.'
     : 'O Gemma já carregado é independente do Whisper. Para transcrever, instale o mecanismo de fala com .\\scripts\\setup-local.ps1 e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
+  const visualStatus = document.querySelector('#visual-engine-status');
+  visualStatus.hidden = !needsVisual;
+  visualStatus.classList.toggle('engine-ready', Boolean(capabilities.visualReady));
+  visualStatus.classList.toggle('engine-missing', !capabilities.visualReady);
+  visualStatus.textContent = capabilities.visualReady ? 'Extração de imagens e Word: pronto' : 'Extração de imagens e Word: instale com .\\scripts\\setup-local.ps1';
   document.querySelector('#review-summary').textContent = `Resultado: ${mode === 'clean' ? 'Transcrição limpa' : mode === 'summary' ? 'Resumo e pautas' : mode === 'complete' ? 'Completo' : mode === 'screenshots' ? 'Capturas da apresentação' : 'Transcrição'} · ${files.size} arquivo(s) · destino: ${outputSelected ? outputName.textContent : 'não escolhido'}.`;
   const gpu = capabilities.gpuName || 'GPU NVIDIA não identificada';
   const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
