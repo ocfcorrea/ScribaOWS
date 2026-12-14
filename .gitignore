@@ -1,6 +1,7 @@
 # Dados e artefatos locais
 
 # Segredos
+/AGENTS.md
 .env
 .env.*
 !.env.example

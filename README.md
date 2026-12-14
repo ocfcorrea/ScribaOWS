@@ -95,7 +95,7 @@ node --check main.js
 node --check src\renderer\renderer.js
 ```
 
-As decisões técnicas, o modelo de segurança e o histórico estão no [índice das notas Obsidian](<docs/00 - Início/Índice do projeto.md>). Leia também [AGENTS.md](AGENTS.md) antes de contribuir: ele proíbe `git push` por agentes de IA e exige cuidado com gravações, resultados e credenciais.
+As decisões técnicas, o modelo de segurança e o histórico estão no [índice das notas Obsidian](<docs/00 - Início/Índice do projeto.md>). Ao contribuir, não inclua gravações, resultados reais ou credenciais nos commits.
 
 ## Licença e distribuição
 
