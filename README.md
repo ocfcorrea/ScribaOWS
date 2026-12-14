@@ -95,7 +95,7 @@ As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usan
 O código combina Electron/Node.js na interface e orquestração, `faster-whisper` para fala, PyAV/Pillow para capturas e `python-docx` para o Word. Há testes com vídeos **sintéticos**, sem gravações pessoais:
 
 ```powershell
-node --test tests/opencode-catalog.test.js
+node --test tests/opencode-catalog.test.js tests/cancel-job.test.js
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 node --check main.js
 node --check src\renderer\renderer.js
