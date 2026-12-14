@@ -28,6 +28,11 @@ const workerPath = path.join(__dirname, 'worker', 'transcribe.py');
 const reportWorkerPath = path.join(__dirname, 'worker', 'report.py');
 const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv', 'Scripts', 'python.exe');
 const packagedWorkerPath = app.isPackaged ? path.join(process.resourcesPath, 'worker', 'scriba-worker.exe') : null;
+const defaultOutputPath = path.join(app.getPath('documents'), 'ScribaOWS');
+const donationQrPath = path.join(__dirname, 'assets', 'donate-pix.png');
+const workerProbeTimeoutMs = app.isPackaged ? 30000 : 20000;
+const speechProbePromises = new Map();
+let reportProbePromise = null;
 
 function launchWorker(kind, args, options = {}) {
   const executable = packagedWorkerPath || pythonPath;
@@ -38,6 +43,16 @@ function launchWorker(kind, args, options = {}) {
     shell: false,
     ...options,
   });
+}
+
+async function readDonationQr() {
+  if (process.windowsStore) return null;
+  try {
+    const stat = await fs.lstat(donationQrPath);
+    if (!stat.isFile() || stat.size < 100 || stat.size > 2_000_000) return null;
+    const contents = await fs.readFile(donationQrPath);
+    return contents.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? contents : null;
+  } catch { return null; }
 }
 const selectedPaths = new Map();
 let outputPath = null;
@@ -377,37 +392,69 @@ async function saveRemoteAiConfig(value) {
   return remoteAiStatus();
 }
 
-async function probeWorker() {
+function probeWorker(probeCuda = true) {
+  const key = probeCuda ? 'cuda' : 'cpu';
+  if (!speechProbePromises.has(key)) speechProbePromises.set(key, runSpeechProbe(probeCuda));
+  return speechProbePromises.get(key);
+}
+
+async function runSpeechProbe(probeCuda) {
   try {
     await fs.access(packagedWorkerPath || pythonPath);
   } catch {
-    return { transcriptionReady: false, cudaAvailable: false, setupRequired: true };
+    return { transcriptionReady: false, cudaAvailable: false, failureReason: 'missing' };
   }
   return new Promise((resolve) => {
-    const child = launchWorker('speech', ['--check', '--download-root', modelDirectory], {
+    const child = launchWorker('speech', ['--check', '--device', probeCuda ? 'auto' : 'cpu', '--download-root', modelDirectory], {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     let output = '';
+    let settled = false;
+    const finish = (state) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(state);
+    };
     const timer = setTimeout(() => {
       child.kill();
-      resolve({ transcriptionReady: false, cudaAvailable: false, setupRequired: true });
-    }, 10000);
+      // Um computador lento pode levar mais tempo para carregar as bibliotecas.
+      // O processamento real continua disponível e fará a verificação definitiva.
+      finish({ transcriptionReady: true, cudaAvailable: false, verificationDelayed: true });
+    }, workerProbeTimeoutMs);
     child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { output += chunk; });
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      if (output.length > 4096) {
+        child.kill();
+        finish({ transcriptionReady: false, cudaAvailable: false, failureReason: 'invalid-output' });
+      }
+    });
     child.once('error', () => {
-      clearTimeout(timer);
-      resolve({ transcriptionReady: false, cudaAvailable: false, setupRequired: true });
+      finish({ transcriptionReady: false, cudaAvailable: false, failureReason: 'start-failed' });
     });
     child.once('close', (code) => {
-      clearTimeout(timer);
+      if (settled) return;
       try {
         const state = JSON.parse(output.trim());
-        resolve({ ...state, setupRequired: code !== 0 || !state.transcriptionReady });
+        finish((code === 0 || state.transcriptionReady === false) && typeof state.transcriptionReady === 'boolean'
+          ? { ...state, cudaAvailable: Boolean(state.cudaAvailable) }
+          : { transcriptionReady: false, cudaAvailable: false, failureReason: 'process-exit' });
       } catch {
-        resolve({ transcriptionReady: false, cudaAvailable: false, setupRequired: true });
+        finish({ transcriptionReady: false, cudaAvailable: false, failureReason: 'invalid-output' });
       }
     });
   });
+}
+
+function speechProbeMessage(state) {
+  if (state.transcriptionReady) return state.verificationDelayed
+    ? 'O mecanismo de fala demorou para responder. Você pode iniciar; a transcrição tentará carregar o componente completo.'
+    : 'O mecanismo de fala está pronto.';
+  if (!app.isPackaged) return 'Prepare o mecanismo local com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.';
+  if (state.failureReason === 'missing') return 'O mecanismo de fala não foi encontrado no instalador. Reinstale o ScribaOWS.';
+  if (state.failureReason === 'import-failed') return `O mecanismo de fala do instalador não carregou neste Windows (${state.failureType || 'biblioteca'}). Reinstale o aplicativo; se persistir, informe este código.`;
+  return `O mecanismo de fala do instalador não iniciou (${state.failureReason || 'falha desconhecida'}). Reinstale o ScribaOWS; se persistir, informe este código.`;
 }
 
 function queryNvidiaSmi(fields) {
@@ -488,6 +535,12 @@ app.whenReady().then(async () => {
   await fs.mkdir(modelDirectory, { recursive: true });
   await fs.mkdir(languageModelDirectory, { recursive: true });
   await fs.mkdir(runtimeDirectory, { recursive: true });
+  try {
+    await fs.mkdir(defaultOutputPath, { recursive: true });
+    if ((await fs.stat(defaultOutputPath)).isDirectory()) outputPath = defaultOutputPath;
+  } catch {
+    // A seleção manual continua disponível se Documentos estiver inacessível.
+  }
   protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     if (url.hostname !== 'ui' || request.method !== 'GET') {
@@ -498,12 +551,15 @@ app.whenReady().then(async () => {
       ['/styles.css', 'text/css; charset=utf-8'],
       ['/renderer.js', 'text/javascript; charset=utf-8'],
       ['/brand.png', 'image/png'],
+      ['/donate-pix.png', 'image/png'],
     ]);
     const contentType = allowedAssets.get(url.pathname);
     if (!contentType) return new Response('Not found', { status: 404 });
     try {
-      const filePath = url.pathname === '/brand.png' ? path.join(__dirname, 'assets', 'robo-completo.png') : path.join(rendererRoot, url.pathname.slice(1));
-      const contents = await fs.readFile(filePath);
+      const contents = url.pathname === '/donate-pix.png'
+        ? await readDonationQr()
+        : await fs.readFile(url.pathname === '/brand.png' ? path.join(__dirname, 'assets', 'robo-completo.png') : path.join(rendererRoot, url.pathname.slice(1)));
+      if (!contents) return new Response('Not found', { status: 404 });
       return new Response(contents, { headers: { 'Content-Type': contentType } });
     } catch {
       return new Response('Not found', { status: 404 });
@@ -546,6 +602,11 @@ ipcMain.handle('media:clear', (event) => {
   return true;
 });
 
+ipcMain.handle('output:default', (event) => {
+  assertTrustedSender(event);
+  return { available: Boolean(outputPath), label: outputPath === defaultOutputPath ? 'Documentos\\ScribaOWS (padrão)' : path.basename(outputPath || '') };
+});
+
 ipcMain.handle('output:select', async (event) => {
   assertTrustedSender(event);
   if (transcriptionRunning) throw new Error('Aguarde o processamento terminar antes de mudar a pasta de saída.');
@@ -560,22 +621,21 @@ ipcMain.handle('output:select', async (event) => {
   return path.basename(selected) || path.parse(selected).root;
 });
 
-ipcMain.handle('output:completion-prompt', async (event) => {
+ipcMain.handle('output:completion-status', async (event) => {
   assertTrustedSender(event);
   const directory = lastCompletedOutputPath;
   if (!directory || !(await fs.stat(directory).then((stat) => stat.isDirectory(), () => false))) {
     throw new Error('A pasta do último resultado não está mais disponível.');
   }
-  const choice = await dialog.showMessageBox(mainWindow, {
-    type: 'info',
-    title: 'Processamento concluído',
-    message: 'Os arquivos foram gerados com sucesso.',
-    detail: 'Deseja abrir a pasta onde os resultados foram salvos?',
-    buttons: ['Abrir pasta', 'Fechar'],
-    defaultId: 0,
-    cancelId: 1,
-  });
-  if (choice.response !== 0) return { opened: false };
+  return { donationQrAvailable: Boolean(await readDonationQr()) };
+});
+
+ipcMain.handle('output:open-completed', async (event) => {
+  assertTrustedSender(event);
+  const directory = lastCompletedOutputPath;
+  if (!directory || !(await fs.stat(directory).then((stat) => stat.isDirectory(), () => false))) {
+    throw new Error('A pasta do último resultado não está mais disponível.');
+  }
   const error = await shell.openPath(directory);
   if (error) throw new Error('O processamento terminou, mas não foi possível abrir a pasta de saída.');
   return { opened: true };
@@ -583,13 +643,16 @@ ipcMain.handle('output:completion-prompt', async (event) => {
 
 ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
-  const [state, visualReady, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), probeReportWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
+  const gpuNamePromise = detectedGpuName();
+  const [visualReady, gpuName, localLlm, remoteAi, state] = await Promise.all([
+    probeReportWorker(), gpuNamePromise, localLlmState(), remoteAiStatus(), gpuNamePromise.then((name) => probeWorker(Boolean(name))),
+  ]);
   const hardware = await hardwareDiagnostics(true);
   const recommendations = {
     auto: recommendSpeechModel({ ...hardware, cudaAvailable: state.cudaAvailable }),
     cpu: recommendSpeechModel(hardware, 'cpu'),
   };
-  return { ...state, visualReady, gpuName, localLlm, remoteAi, hardware, recommendations, rendererNetworkEnabled: false };
+  return { ...state, speechMessage: speechProbeMessage(state), packaged: app.isPackaged, visualReady, gpuName, localLlm, remoteAi, hardware, recommendations, outputAvailable: Boolean(outputPath), outputLabel: outputPath === defaultOutputPath ? 'Documentos\\ScribaOWS (padrão)' : path.basename(outputPath || ''), rendererNetworkEnabled: false };
 });
 
 ipcMain.handle('app:diagnostics', async (event) => {
@@ -754,17 +817,31 @@ function runReportWorker(args) {
 }
 
 function probeReportWorker() {
+  if (!reportProbePromise) reportProbePromise = runReportProbe();
+  return reportProbePromise;
+}
+
+async function runReportProbe() {
+  try { await fs.access(packagedWorkerPath || pythonPath); }
+  catch { return false; }
   return new Promise((resolve) => {
     const child = launchWorker('report', ['--probe'], { stdio: ['ignore', 'pipe', 'ignore'], env: { ...languageRuntimeEnvironment(), PYTHONIOENCODING: 'utf-8' } });
     let output = '';
-    const timer = setTimeout(() => { child.kill(); resolve(false); }, 10000);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { output += chunk; if (output.length > 4096) child.kill(); });
-    child.once('error', () => { clearTimeout(timer); resolve(false); });
-    child.once('close', (code) => {
+    let settled = false;
+    const finish = (ready) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      try { resolve(code === 0 && JSON.parse(output.trim()).ready === true); }
-      catch { resolve(false); }
+      resolve(ready);
+    };
+    const timer = setTimeout(() => { child.kill(); finish(true); }, workerProbeTimeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { output += chunk; if (output.length > 4096) { child.kill(); finish(false); } });
+    child.once('error', () => finish(false));
+    child.once('close', (code) => {
+      if (settled) return;
+      try { finish(code === 0 && JSON.parse(output.trim()).ready === true); }
+      catch { finish(false); }
     });
   });
 }
@@ -1052,8 +1129,9 @@ ipcMain.handle('transcription:start', async (event, options) => {
   if (!outputPath) throw new Error('Escolha uma pasta de saída.');
   const requestedModel = ['tiny', 'base', 'small', 'medium', 'large-v3', 'large-v3-turbo'].includes(options.model) ? options.model : 'auto';
   const device = ['auto', 'cuda', 'cpu'].includes(options.device) ? options.device : 'auto';
+  const speechState = options.mode === 'screenshots' ? null : await probeWorker(device !== 'cpu' && Boolean(await detectedGpuName()));
   const model = options.mode === 'screenshots' ? null : requestedModel === 'auto'
-    ? recommendSpeechModel({ ...(await hardwareDiagnostics(device !== 'cpu')), cudaAvailable: device !== 'cpu' && (await probeWorker()).cudaAvailable }, device)
+    ? recommendSpeechModel({ ...(await hardwareDiagnostics(device !== 'cpu')), cudaAvailable: device !== 'cpu' && speechState.cudaAvailable }, device)
     : requestedModel;
   const language = ['auto', 'pt', 'en', 'es', 'fr'].includes(options.language) ? options.language : 'auto';
   const llmDevice = ['auto', 'cpu'].includes(options.llmDevice) ? options.llmDevice : 'auto';
@@ -1066,12 +1144,11 @@ ipcMain.handle('transcription:start', async (event, options) => {
   }
 
   if (options.mode !== 'screenshots') {
-    const capabilities = await probeWorker();
-    if (!capabilities.transcriptionReady) throw new Error('Instale o mecanismo local pelo comando indicado no README e reinicie o aplicativo.');
-    if (device === 'cuda' && !capabilities.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
+    if (!speechState.transcriptionReady) throw new Error(speechProbeMessage(speechState));
+    if (device === 'cuda' && !speechState.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
   }
   if (['screenshots', 'complete'].includes(options.mode) && !(await probeReportWorker())) {
-    throw new Error('Instale os componentes de imagens e Word com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.');
+    throw new Error(app.isPackaged ? 'Os componentes de imagens e Word do instalador não iniciaram. Reinstale o ScribaOWS.' : 'Prepare os componentes de imagens e Word com .\\scripts\\setup-local.ps1 e reinicie o aplicativo.');
   }
   throwIfCanceled(job);
   if (['clean', 'summary', 'complete'].includes(options.mode) && llmBackend === 'local') {

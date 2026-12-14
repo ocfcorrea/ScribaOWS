@@ -1,10 +1,8 @@
 """Entrypoint único dos workers para o instalador Windows."""
 from __future__ import annotations
 
+import json
 import sys
-
-from worker import report, transcribe
-
 
 def main() -> int:
     if len(sys.argv) < 2 or sys.argv[1] not in {"speech", "report"}:
@@ -13,7 +11,16 @@ def main() -> int:
     kind = sys.argv[1]
     sys.argv = [sys.argv[0], *sys.argv[2:]]
     if kind == "speech":
-        return transcribe.run()
+        try:
+            from worker import transcribe
+            return transcribe.run()
+        except ImportError:
+            if "--check" in sys.argv:
+                print(json.dumps({"transcriptionReady": False, "cudaAvailable": False, "failureReason": "import-failed", "failureType": "ImportError"}))
+            else:
+                print(json.dumps({"type": "error", "message": "O mecanismo de fala incluído no aplicativo não pôde ser carregado neste computador."}))
+            return 1
+    from worker import report
     try:
         return report.main()
     except Exception as error:

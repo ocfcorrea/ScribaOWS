@@ -12,6 +12,10 @@ const cancelButton = document.querySelector('#cancel-process');
 const remoteModelPanel = document.querySelector('#remote-model-panel');
 const transcriptReviewPanel = document.querySelector('#transcript-review-panel');
 const transcriptReviewLines = document.querySelector('#transcript-review-lines');
+const completionDialog = document.querySelector('#completion-dialog');
+const donationPanel = document.querySelector('#donation-panel');
+const donationQr = document.querySelector('#donation-qr');
+const completionError = document.querySelector('#completion-error');
 const modeOptions = [...document.querySelectorAll('.mode-option')];
 let outputSelected = false;
 let isRunning = false;
@@ -39,6 +43,30 @@ const nextStepButton = document.querySelector('#wizard-next');
 const backStepButton = document.querySelector('#wizard-back');
 const helpPopover = document.querySelector('#help-popover');
 let openHelpButton = null;
+
+async function showCompletionDialog() {
+  const status = await window.localApp.getCompletionStatus().catch(() => ({ donationQrAvailable: false }));
+  donationPanel.hidden = !status.donationQrAvailable;
+  if (status.donationQrAvailable) donationQr.src = './donate-pix.png';
+  else donationQr.removeAttribute('src');
+  completionError.hidden = true;
+  completionError.textContent = '';
+  completionDialog.showModal();
+}
+
+donationQr.addEventListener('error', () => { donationPanel.hidden = true; });
+document.querySelector('#close-completion').addEventListener('click', () => completionDialog.close());
+document.querySelector('#open-completed-output').addEventListener('click', async () => {
+  const button = document.querySelector('#open-completed-output');
+  button.disabled = true;
+  try {
+    await window.localApp.openCompletedOutput();
+    completionDialog.close();
+  } catch (error) {
+    completionError.textContent = readableIpcError(error, 'Não foi possível abrir a pasta de saída.');
+    completionError.hidden = false;
+  } finally { button.disabled = false; }
+});
 
 for (const [index, host] of [...document.querySelectorAll('[data-help]')].entries()) {
   const button = document.createElement('button');
@@ -246,8 +274,8 @@ function updateAction() {
   const supportedMode = ['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(mode);
   const checks = [
     { label: `${files.size} gravação${files.size === 1 ? '' : 'ões'} selecionada${files.size === 1 ? '' : 's'}`, ok: files.size > 0 },
-    { label: outputSelected ? 'Pasta de saída escolhida' : 'Escolha a pasta de saída', ok: outputSelected },
-    { label: !needsSpeech ? 'Capturas não precisam do mecanismo de fala' : capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: !needsSpeech || Boolean(capabilities.transcriptionReady) },
+    { label: outputSelected ? 'Pasta de saída pronta' : 'Escolha a pasta de saída', ok: outputSelected },
+    { label: !needsSpeech ? 'Capturas não precisam do mecanismo de fala' : capabilities.verificationDelayed ? 'Mecanismo de fala será conferido durante o processamento' : capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: !needsSpeech || Boolean(capabilities.transcriptionReady) },
     { label: !needsVisual ? 'Componentes de imagens e Word não necessários' : capabilities.visualReady ? 'Componentes de imagens e Word prontos' : 'Instale os componentes de imagens e Word', ok: !needsVisual || Boolean(capabilities.visualReady) },
     { label: mode !== 'screenshots' || hasVideo ? 'Tipo de arquivo adequado' : 'Selecione pelo menos um arquivo de vídeo', ok: mode !== 'screenshots' || hasVideo },
     { label: !llmMode ? 'Este resultado não precisa de IA para texto' : selectedLlmBackend() === 'remote' ? (remoteAiConfig.configured ? `Serviço de IA configurado: ${remoteAiConfig.providerName}` : 'Configure o serviço de IA') : (capabilities.localLlm?.ready ? 'IA local pronta' : 'IA local será conferida ao iniciar; você autoriza qualquer transferência'), ok: !llmMode || Boolean(selectedLlmReady) },
@@ -273,8 +301,8 @@ function updateAction() {
   const guidance = [];
   if (!files.size) guidance.push({ message: 'Adicione pelo menos um áudio ou vídeo.', step: 1, action: 'Abrir Gravações' });
   if (!outputSelected) guidance.push({ message: 'Escolha a pasta de destino dos arquivos gerados.', step: 1, action: 'Escolher destino' });
-  if (needsSpeech && !capabilities.transcriptionReady) guidance.push({ message: 'Para transcrever áudio também é necessário o Whisper. Execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.', step: 3, action: 'Ver Recursos' });
-  if (needsVisual && !capabilities.visualReady) guidance.push({ message: 'Para capturas e DOCX, execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo.', step: 3, action: 'Instalar componentes' });
+  if (needsSpeech && !capabilities.transcriptionReady) guidance.push({ message: capabilities.speechMessage || 'O mecanismo local de fala ainda não está disponível.', step: 3, action: 'Ver Recursos' });
+  if (needsVisual && !capabilities.visualReady) guidance.push({ message: capabilities.packaged ? 'Os componentes de imagens e Word do instalador não iniciaram. Reinstale o ScribaOWS.' : 'Para capturas e DOCX, execute .\\scripts\\setup-local.ps1 no PowerShell e reinicie o aplicativo.', step: 3, action: 'Ver Recursos' });
   if (mode === 'screenshots' && !hasVideo) guidance.push({ message: 'O modo Capturas precisa de uma gravação com vídeo.', step: 1, action: 'Escolher vídeo' });
   if (llmMode && !selectedLlmReady && selectedLlmBackend() === 'remote') guidance.push({ message: 'O modo escolhido precisa de uma API. Em Recursos, configure provedor, modelo e chave; o envio de texto pede confirmação antes de cada tarefa.', step: 3, action: 'Configurar API' });
   if (gpuUnavailable) guidance.push({ message: 'CUDA não está disponível. Em Recursos, escolha Automático ou CPU, ou instale os componentes NVIDIA.', step: 3, action: 'Ajustar dispositivo' });
@@ -296,17 +324,15 @@ function updateAction() {
   const engineHelp = document.querySelector('#speech-engine-help');
   engineStatus.classList.toggle('engine-ready', !needsSpeech || Boolean(capabilities.transcriptionReady));
   engineStatus.classList.toggle('engine-missing', needsSpeech && !capabilities.transcriptionReady);
-  engineStatus.textContent = !needsSpeech ? 'Reconhecimento de fala: não necessário para capturas' : capabilities.transcriptionReady ? 'Reconhecimento de fala: pronto' : 'Reconhecimento de fala: ainda não instalado ou não detectado';
+  engineStatus.textContent = !needsSpeech ? 'Reconhecimento de fala: não necessário para capturas' : capabilities.verificationDelayed ? 'Reconhecimento de fala: carregamento lento; tentativa disponível' : capabilities.transcriptionReady ? 'Reconhecimento de fala: pronto' : 'Reconhecimento de fala: não carregou';
   engineHelp.textContent = !needsSpeech
     ? 'As imagens são extraídas localmente do vídeo, sem transcrição e sem modelo de linguagem.'
-    : capabilities.transcriptionReady
-    ? 'O motor Whisper está pronto. A transcrição de áudio/vídeo é local e usa o mecanismo indicado abaixo.'
-    : 'O Gemma já carregado é independente do Whisper. Para transcrever, instale o mecanismo de fala com .\\scripts\\setup-local.ps1 e reinicie o aplicativo. Para NVIDIA, use .\\scripts\\setup-local.ps1 -EnableNvidia.';
+    : capabilities.speechMessage || 'Verificando o mecanismo local de fala.';
   const visualStatus = document.querySelector('#visual-engine-status');
   visualStatus.hidden = !needsVisual;
   visualStatus.classList.toggle('engine-ready', Boolean(capabilities.visualReady));
   visualStatus.classList.toggle('engine-missing', !capabilities.visualReady);
-  visualStatus.textContent = capabilities.visualReady ? 'Extração de imagens e Word: pronto' : 'Extração de imagens e Word: instale com .\\scripts\\setup-local.ps1';
+  visualStatus.textContent = capabilities.visualReady ? 'Extração de imagens e Word: pronto' : capabilities.packaged ? 'Extração de imagens e Word: componente do instalador não carregou' : 'Extração de imagens e Word: instale com .\\scripts\\setup-local.ps1';
   document.querySelector('#review-summary').textContent = `Resultado: ${mode === 'clean' ? 'Transcrição limpa' : mode === 'summary' ? 'Resumo e pautas' : mode === 'complete' ? 'Completo' : mode === 'screenshots' ? 'Capturas da apresentação' : 'Transcrição'} · ${files.size} arquivo(s) · destino: ${outputSelected ? outputName.textContent : 'não escolhido'}.`;
   const gpu = capabilities.gpuName || 'GPU NVIDIA não identificada';
   const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
@@ -847,7 +873,7 @@ startButton.addEventListener('click', async () => {
     chooseOutput.disabled = false;
     startButton.innerHTML = 'Iniciar processamento <span aria-hidden="true">→</span>';
     if (completedSuccessfully) {
-      try { await window.localApp.promptCompletedOutput(); }
+      try { await showCompletionDialog(); }
       catch (error) {
         document.querySelector('#progress-message').textContent = `Processamento concluído. ${readableIpcError(error, 'Não foi possível abrir a pasta de saída.')}`;
       }
@@ -859,6 +885,8 @@ startButton.addEventListener('click', async () => {
 
 window.localApp.getCapabilities().then((state) => {
   capabilities = state;
+  outputSelected = Boolean(state.outputAvailable);
+  outputName.textContent = state.outputLabel || 'Pasta Documentos indisponível; escolha outro destino';
   remoteAiConfig = state.remoteAi || { configured: false };
   if (remoteAiConfig.configured) {
     document.querySelector('#remote-provider').value = remoteAiConfig.provider;
@@ -874,5 +902,14 @@ window.localApp.getCapabilities().then((state) => {
   }
   updateAction();
 }).catch(() => updateAction());
+
+window.localApp.getDefaultOutput().then((state) => {
+  outputSelected = Boolean(state.available);
+  outputName.textContent = state.label || 'Pasta Documentos indisponível; escolha outro destino';
+  updateAction();
+}).catch(() => {
+  outputName.textContent = 'Escolha uma pasta para os resultados';
+  updateAction();
+});
 
 updateLlmBackendPanels();

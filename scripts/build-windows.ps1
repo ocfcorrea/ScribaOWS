@@ -61,8 +61,8 @@ $ErrorActionPreference = 'Stop'
 if ($pyExit -ne 0) { throw 'Falha ao empacotar os workers Python.' }
 if (-not (Test-Path -LiteralPath $workerBundle -PathType Leaf)) { throw 'O worker empacotado não foi encontrado.' }
 
-$speechProbe = & $workerBundle speech --check --download-root (Join-Path $buildRoot 'model-probe') | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or -not $speechProbe.transcriptionReady) { throw 'O worker empacotado não passou na verificação de transcrição.' }
+$speechProbe = & $workerBundle speech --check --device cpu --download-root (Join-Path $buildRoot 'model-probe') | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or -not $speechProbe.transcriptionReady) { throw 'O worker empacotado não passou na verificação de transcrição pela CPU.' }
 $reportProbe = & $workerBundle report --probe | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or -not $reportProbe.ready) { throw 'O worker empacotado não passou na verificação de capturas e Word.' }
 
@@ -85,8 +85,19 @@ try {
         $ErrorActionPreference = 'Stop'
         if ($buildExit -ne 0) { throw 'Falha ao gerar o pacote da Microsoft Store.' }
     } else {
+        $config = Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json
+        $donationPng = Join-Path $repoRoot 'assets\donate-pix.png'
+        if (Test-Path -LiteralPath $donationPng -PathType Leaf) {
+            $qrBytes = [System.IO.File]::ReadAllBytes($donationPng)
+            if ($qrBytes.Length -lt 100 -or $qrBytes.Length -gt 2000000 -or ($qrBytes[0..7] -join ',') -ne '137,80,78,71,13,10,26,10') {
+                throw 'A imagem do QR Pix precisa ser um PNG válido de até 2 MB.'
+            }
+            $config.build.files += 'assets/donate-pix.png'
+        }
+        $installerConfig = Join-Path $buildRoot 'installer-config.json'
+        $config.build | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $installerConfig -Encoding UTF8
         $ErrorActionPreference = 'Continue'
-        & $builder --win nsis --x64 --publish never
+        & $builder --config $installerConfig --win nsis --x64 --publish never
         $buildExit = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($buildExit -ne 0) { throw 'Falha ao gerar o instalador NSIS.' }

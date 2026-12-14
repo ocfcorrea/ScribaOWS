@@ -5,11 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import av
 from PIL import Image
 
-from worker.transcribe import transcribe_one
+from worker.transcribe import check_installation, transcribe_one
 
 
 class FakeModel:
@@ -22,6 +23,12 @@ class FakeModel:
 
 
 class SubtitleTest(unittest.TestCase):
+    def test_cpu_probe_does_not_require_nvidia(self) -> None:
+        with patch('worker.transcribe.get_cuda_device_count', side_effect=AssertionError('CUDA não deve ser consultado')):
+            result = check_installation(probe_cuda=False)
+        self.assertTrue(result['transcriptionReady'])
+        self.assertFalse(result['cudaAvailable'])
+
     def test_transcription_exports_srt_and_vtt_from_segment_times(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

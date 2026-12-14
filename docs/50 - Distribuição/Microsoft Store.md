@@ -12,7 +12,7 @@ npm ci
 npm run dist:store
 ```
 
-O arquivo `dist/ScribaOWS 0.1.1.appx` contém Electron e um worker Python para fala, OCR e Word. O worker usa o modo de arquivo único do PyInstaller, pois o AppX reserva nomes como `_rels`, presentes no modelo interno do `python-docx`. Quem instala não precisa de Node.js nem Python. Os modelos de fala e Gemma continuam fora do pacote e exigem confirmação antes de baixar. Sem CUDA empacotado, a transcrição funciona na CPU; há uma variante com `-IncludeNvidia`, maior, para avaliação separada.
+O arquivo `dist/ScribaOWS 0.1.2.appx` contém Electron e um worker Python para fala, OCR e Word. O worker usa o modo de arquivo único do PyInstaller, pois o AppX reserva nomes como `_rels`, presentes no modelo interno do `python-docx`. Quem instala não precisa de Node.js nem Python. Os modelos de fala e Gemma continuam fora do pacote e exigem confirmação antes de baixar. Sem CUDA empacotado, a transcrição funciona na CPU; há uma variante com `-IncludeNvidia`, maior, para avaliação separada.
 
 ## Identidade do pacote
 

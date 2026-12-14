@@ -41,17 +41,19 @@ def get_cuda_device_count() -> int:
     return ctranslate2.get_cuda_device_count()
 
 
-def check_installation() -> dict[str, Any]:
+def check_installation(probe_cuda: bool = True) -> dict[str, Any]:
     result: dict[str, Any] = {"transcriptionReady": False, "cudaAvailable": False}
     try:
         import faster_whisper  # noqa: F401
         result["transcriptionReady"] = True
-        try:
-            result["cudaAvailable"] = get_cuda_device_count() > 0
-        except Exception:
-            result["cudaAvailable"] = False
-    except Exception:
-        pass
+        if probe_cuda:
+            try:
+                result["cudaAvailable"] = get_cuda_device_count() > 0
+            except Exception:
+                result["cudaAvailable"] = False
+    except Exception as error:
+        result["failureReason"] = "import-failed"
+        result["failureType"] = type(error).__name__
     return result
 
 
@@ -167,7 +169,7 @@ def parse_args() -> argparse.Namespace:
 def run() -> int:
     args = parse_args()
     if args.check:
-        print(json.dumps(check_installation()))
+        print(json.dumps(check_installation(probe_cuda=args.device != "cpu")))
         return 0
 
     if not args.input or not args.output_dir:
@@ -205,7 +207,12 @@ def run() -> int:
     for attempt_index, selected_device in enumerate(attempts):
         try:
             emit("status", message="Carregando modelo local de reconhecimento de fala.", device=selected_device)
-            compute_type = "float16" if selected_device == "cuda" else "int8"
+            if selected_device == "cuda":
+                compute_type = "float16"
+            else:
+                import ctranslate2
+                supported_types = ctranslate2.get_supported_compute_types("cpu")
+                compute_type = "int8" if "int8" in supported_types else "float32"
             model = WhisperModel(args.model, device=selected_device, compute_type=compute_type, download_root=download_root)
             for index, input_path in enumerate(inputs, start=1):
                 if input_path in completed_paths:

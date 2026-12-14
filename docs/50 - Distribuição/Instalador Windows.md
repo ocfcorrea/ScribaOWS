@@ -22,6 +22,8 @@ Para incluir as bibliotecas CUDA/cuDNN da NVIDIA no instalador, execute antes `.
 
 Essa opção aumenta bastante o tamanho do instalador. Mesmo sem ela, o aplicativo permite CPU e o Gemma local pode usar Vulkan após download do runtime e do modelo. Os modelos Whisper e Gemma **não** fazem parte do instalador; são baixados somente após confirmação no aplicativo. Os modelos pequenos de OCR do RapidOCR são empacotados para que a leitura dos slides rode localmente em CPU. Verifique drivers e licenças dos componentes distribuídos antes de publicar o executável.
 
+Sem uma escolha manual de destino, o aplicativo cria `ScribaOWS` na pasta Documentos do usuário. A verificação do worker pode demorar em máquinas lentas; se exceder o prazo, o processamento ainda pode ser iniciado e tentará carregar o mecanismo completo. O pacote não pede Python ou scripts de desenvolvimento no computador de destino.
+
 ## Verificações antes de distribuir
 
 - Instale em um Windows de teste e confira a abertura pelo atalho da área de trabalho.

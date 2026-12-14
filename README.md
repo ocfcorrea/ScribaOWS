@@ -46,7 +46,7 @@ O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao inicia
 
 ### Instalador Windows
 
-Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.1-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
+Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.2-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
 
 Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
@@ -54,12 +54,16 @@ Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scrip
 
 Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. Os três valores de identidade informados pelo responsável — `Name`, `Publisher` e `PublisherDisplayName` — já estão configurados no build. O AppX gerado ainda é um **candidato de teste sem assinatura**. A Microsoft assina gratuitamente o pacote MSIX/AppX aprovado na Store; o instalador EXE distribuído fora dela continua exigindo assinatura própria. Consulte o [guia da Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) para as etapas e pendências de publicação.
 
+### Apoio opcional
+
+Após concluir um processamento, o aplicativo oferece abrir a pasta dos resultados. No instalador EXE, também pode exibir um QR Pix de apoio se o responsável colocar uma imagem bancária em `assets/donate-pix.png` antes do build; esse arquivo é ignorado pelo Git. O pacote AppX não inclui o QR direto, conforme as [regras de pagamento da Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#108-financial-transactions). Veja o [guia de apoio](<docs/50 - Distribuição/Apoio ao projeto.md>) para configuração e limites.
+
 ### Fluxo na interface
 
-1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo e a pasta de saída, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
+1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo. Se não alterar o destino, o aplicativo cria `ScribaOWS` dentro da pasta Documentos do Windows e salva os resultados ali. Você também pode escolher outra pasta, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
 2. **Resultado:** escolha um dos cinco modos da tabela acima.
 3. **Recursos:** defina idioma, qualidade da transcrição, processamento por GPU ou CPU e IA local ou remota. Os nomes das opções de fala mostram o efeito esperado em velocidade, memória e qualidade. Clique em `?` ao lado de cada opção para uma explicação curta. **Automático** recomenda o modelo de fala conforme RAM e, se disponível, VRAM; é possível escolher outro manualmente. O diagnóstico mostra espaço livre no destino e na pasta de modelos. As estimativas de download e memória são aproximadas. A revisão da transcrição já vem marcada para que você possa conferir nomes e palavras antes do resumo ou Word. Marque **Criar legendas para o vídeo** se precisar de SRT e VTT. A opção de linha do tempo consolidada vale para o DOCX completo.
-4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra uma linha de progresso com cores e limites por etapa, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado. Os limites percentuais representam partes planejadas do fluxo; a duração real depende do arquivo e do computador. Use **Interromper processo** para cancelar; arquivos já concluídos podem permanecer na pasta de saída. Ao concluir, um aviso oferece **Abrir pasta** ou **Fechar**.
+4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra uma linha de progresso com cores e limites por etapa, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado. Os limites percentuais representam partes planejadas do fluxo; a duração real depende do arquivo e do computador. Use **Interromper processo** para cancelar; arquivos já concluídos podem permanecer na pasta de saída. Ao concluir, uma janela oferece **Abrir pasta dos resultados** ou **Fechar**. No EXE, ela também pode mostrar um QR Pix opcional se o responsável configurar uma imagem local antes do build; o AppX da Store não inclui esse QR.
 
 Com **Revisar a transcrição** marcado, o processo pausa depois do reconhecimento. A interface mostra até 60 segmentos por página, permitindo corrigir somente o texto; os timestamps ficam fixos. A gravação não é carregada na interface. O TXT original permanece intacto; se houver correções, uma cópia `_corrigida.txt` alimenta o resumo e o DOCX. Quando SRT/VTT estiverem habilitados, também serão criadas versões corrigidas das legendas. No modo remoto, a confirmação de envio aparece **depois** da revisão.
 
@@ -77,7 +81,7 @@ As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usan
 
 ## Privacidade e limites
 
-- Gravações e resultados permanecem nas pastas locais escolhidas. Modelos e runtime ficam nos dados locais do aplicativo; `.venv`, pesos, saídas e segredos são ignorados pelo Git.
+- Gravações permanecem onde estão; resultados vão para `Documentos/ScribaOWS` ou para a pasta escolhida. Modelos e runtime ficam nos dados locais do aplicativo; `.venv`, pesos, saídas e segredos são ignorados pelo Git.
 - Ao preparar um repositório público, escolha uma pasta de saída fora do projeto e confira `git status` antes de publicar. Não adicione gravações, transcrições reais, capturas ou chaves ao Git.
 - As únicas conexões previstas são downloads confirmados, a consulta de catálogo iniciada por clique e chamadas a uma API remota escolhida e autorizada para a tarefa. Não há fallback automático para a nuvem.
 - **Capturas identificam mudanças visuais e fazem OCR local**, mas não entendem diagramas ou imagens sem texto. O vídeo é amostrado em até cerca de 120 pontos por gravação; mudanças entre dois pontos podem não gerar imagem. O texto OCR aparece no Markdown, manifesto e DOCX. Quando incluído na análise, até 20 mil caracteres por gravação são usados para limitar custo e tempo; o texto completo continua nas saídas locais.
@@ -90,8 +94,8 @@ As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usan
 
 | Situação | O que verificar |
 | --- | --- |
-| Gemma está preparado, mas o processamento não inicia | Gemma revisa texto; a transcrição ainda precisa do Whisper. Execute `.\scripts\setup-local.ps1` e reinicie o aplicativo. |
-| Capturas ou DOCX estão bloqueados | Execute novamente `.\scripts\setup-local.ps1` para instalar Pillow e python-docx; reinicie o aplicativo. |
+| O mecanismo de fala não inicia no aplicativo instalado | Escolha **Automático** ou **Somente processador**. O instalador já inclui o mecanismo; se ele não carregar, reinicie ou reinstale o ScribaOWS e informe o código exibido na tela. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1`. |
+| Capturas ou DOCX estão bloqueados | No aplicativo instalado, reinicie ou reinstale o ScribaOWS. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1` e reinicie. |
 | CUDA não aparece | Execute `.\scripts\setup-local.ps1 -EnableNvidia` e confira o driver NVIDIA. Você pode escolher CPU ou Automático. |
 | Não consigo salvar a API do OpenCode | Escolha um modelo em **Carregar modelos OpenCode** ou informe seu ID manualmente; depois preencha a chave. O ID é um campo obrigatório separado da chave. |
 | O DOCX mostra um aviso no lugar das páginas do sumário | Abra no Word e use **Atualizar Campo** no sumário. |

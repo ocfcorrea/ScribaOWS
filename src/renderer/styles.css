@@ -206,3 +206,20 @@ h2 { font-size: 19px; }
 .help-popover { position: fixed; z-index: 20; max-width: min(330px, calc(100vw - 24px)); padding: 12px 14px; border: 1px solid #97C3C4; border-radius: 9px; background: white; box-shadow: 0 9px 24px #1020202b; color: #1D3B3B; font-size: 14px; line-height: 1.45; }
 .help-popover[hidden] { display: none; }
 @media (max-width: 980px) { .timeline-step strong { font-size: 12px; } }
+
+.completion-dialog { width: min(690px, calc(100vw - 36px)); max-height: calc(100vh - 36px); padding: 26px; border: 1px solid #97C3C4; border-radius: 18px; background: #F8FAFA; color: #102020; box-shadow: 0 24px 70px #10202045; }
+.completion-dialog::backdrop { background: #10202099; }
+.completion-heading { display: flex; gap: 18px; align-items: flex-start; }
+.completion-heading h2 { margin: 2px 0 8px; font-size: 25px; }
+.completion-heading p:last-child { margin: 0; color: #3B7778; font-size: 15px; line-height: 1.5; }
+.completion-emoji { display: grid; flex: 0 0 54px; width: 54px; height: 54px; place-items: center; border-radius: 15px; background: #D2E3E3; font-size: 29px; }
+.donation-panel { display: flex; gap: 20px; align-items: center; margin-top: 22px; padding: 18px; border: 1px solid #97C3C4; border-radius: 13px; background: #E5EEEE; }
+.donation-panel[hidden], .completion-error[hidden] { display: none; }
+.donation-panel > div { flex: 1; }
+.donation-panel strong { color: #016D6F; font-size: 17px; }
+.donation-panel p { margin: 7px 0 10px; font-size: 14px; line-height: 1.5; }
+.donation-panel small { color: #3B7778; font-size: 12px; line-height: 1.4; }
+.donation-panel img { flex: 0 0 172px; width: 172px; height: 172px; padding: 5px; object-fit: contain; border: 1px solid #D2E3E3; border-radius: 9px; background: white; }
+.completion-error { margin: 16px 0 0; color: #A23B38; font-size: 13px; }
+.completion-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+@media (max-width: 620px) { .completion-dialog { padding: 18px; } .donation-panel { flex-direction: column; align-items: flex-start; } .completion-actions { flex-wrap: wrap; } }
