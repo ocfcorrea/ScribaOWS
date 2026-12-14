@@ -328,6 +328,23 @@ async function probeWorker() {
   });
 }
 
+function queryNvidiaSmi(fields) {
+  return new Promise((resolve) => {
+    const child = spawn('nvidia-smi', [`--query-${fields}`, '--format=csv,noheader,nounits'], { windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    let output = '';
+    const timer = setTimeout(() => child.kill(), 3000);
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { output += chunk; if (output.length > 32768) child.kill(); });
+    child.once('error', () => { clearTimeout(timer); resolve([]); });
+    child.once('close', (code) => { clearTimeout(timer); resolve(code === 0 ? output.trim().split(/\r?\n/).filter(Boolean) : []); });
+  });
+}
+
+async function detectedGpuName() {
+  const rows = await queryNvidiaSmi('gpu=name');
+  return rows[0]?.trim() || null;
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1120,
@@ -430,8 +447,8 @@ ipcMain.handle('output:select', async (event) => {
 
 ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
-  const state = await probeWorker();
-  return { ...state, localLlm: await localLlmState(), remoteAi: await remoteAiStatus(), rendererNetworkEnabled: false };
+  const [state, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
+  return { ...state, gpuName, localLlm, remoteAi, rendererNetworkEnabled: false };
 });
 
 ipcMain.handle('remote-ai:save', async (event, config) => {
@@ -498,7 +515,7 @@ function modelCacheExists(model) {
   return fs.access(path.join(modelDirectory, modelName, 'snapshots')).then(() => true, () => false);
 }
 
-function runWorker(args) {
+function runWorker(args, gpuName, hasAnalysis) {
   return new Promise((resolve, reject) => {
     const child = spawn(pythonPath, args, {
       cwd: __dirname,
@@ -522,7 +539,7 @@ function runWorker(args) {
           if (event.type === 'error') errorMessage = event.message;
           if (event.type === 'file-complete' && typeof event.output === 'string') outputPaths.push(event.output);
           if (['status', 'file-start', 'progress', 'complete', 'error'].includes(event.type)) {
-            sendProgress({ type: event.type, index: event.index, count: event.count, percent: event.percent, message: event.message, device: event.device });
+            sendProgress({ type: event.type === 'complete' && hasAnalysis ? 'speech-complete' : event.type, index: event.index, count: event.count, percent: event.percent, duration: event.duration, message: event.message, device: event.device, gpuName: event.device === 'cuda' ? gpuName : null });
           }
         } catch {
           // stdout inválido do worker é descartado; não é um canal de log de dados do usuário.
@@ -562,14 +579,26 @@ async function startLanguageServer(device) {
     '--api-key', apiKey,
     '--ctx-size', '4096',
     '--n-gpu-layers', gpuLayers,
+    '--log-verbosity', '4',
   ], {
     cwd: path.dirname(executable),
     windowsHide: true,
     shell: false,
-    stdio: ['ignore', 'ignore', 'ignore'],
+    stdio: ['ignore', 'ignore', 'pipe'],
     env: languageRuntimeEnvironment(),
   });
   activeLanguageServer = child;
+  let startupLog = '';
+  let offloadedLayers = null;
+  let runtimeGpuName = null;
+  const readStartupLog = (chunk) => {
+    startupLog = (startupLog + chunk.toString('utf8')).slice(-32768);
+    const layers = startupLog.match(/offloaded (\d+)\/\d+ layers to GPU/i);
+    if (layers) offloadedLayers = Number(layers[1]);
+    const deviceMatch = startupLog.match(/using device Vulkan\d+ \(([^)]+)\)/i);
+    if (deviceMatch) runtimeGpuName = deviceMatch[1];
+  };
+  child.stderr.on('data', readStartupLog);
   child.once('close', () => { if (activeLanguageServer === child) activeLanguageServer = null; });
   let processError = false;
   child.once('error', () => { processError = true; });
@@ -578,7 +607,13 @@ async function startLanguageServer(device) {
     if (processError || child.exitCode !== null) throw new Error('O runtime local do Gemma não iniciou. Confira os arquivos e o driver Vulkan.');
     try {
       const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2500) });
-      if (response.ok) return { child, baseUrl, apiKey };
+      if (response.ok) {
+        child.stderr.off('data', readStartupLog);
+        child.stderr.resume(); // Logs posteriores são descartados; não guardar conteúdo de requisições.
+        const gpuName = offloadedLayers > 0 ? runtimeGpuName || await detectedGpuName() : null;
+        sendProgress({ type: 'device-info', phase: 'language', device: offloadedLayers > 0 ? 'gpu' : device === 'cpu' || offloadedLayers === 0 ? 'cpu' : 'unknown', gpuName, offloadedLayers });
+        return { child, baseUrl, apiKey };
+      }
     } catch { /* aguarda o modelo local terminar de carregar */ }
     if (attempt % 10 === 0) sendProgress({ type: 'status', message: 'Carregando Gemma local; isso pode levar alguns minutos.' });
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -609,6 +644,7 @@ async function queryLanguageModel(server, system, user, maxTokens = 1200) {
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       temperature: 0.1,
       max_tokens: maxTokens,
+      chat_template_kwargs: { enable_thinking: false },
       stream: false,
     }),
     signal: AbortSignal.timeout(30 * 60 * 1000),
@@ -616,7 +652,12 @@ async function queryLanguageModel(server, system, user, maxTokens = 1200) {
   if (!response.ok) throw new Error(`O modelo local retornou erro HTTP ${response.status}.`);
   const result = await response.json();
   const text = result?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string' || !text.trim()) throw new Error('O modelo local não produziu texto.');
+  if (typeof text !== 'string' || !text.trim()) {
+    const reason = result?.choices?.[0]?.finish_reason;
+    throw new Error(reason === 'length'
+      ? 'O Gemma atingiu o limite de geração sem produzir resposta final. Tente novamente com uma gravação menor.'
+      : 'O Gemma encerrou sem resposta final. Confira o modelo local e tente novamente.');
+  }
   return text.trim();
 }
 
@@ -797,14 +838,18 @@ ipcMain.handle('transcription:start', async (event, options) => {
   transcriptionRunning = true;
   let languageServer = null;
   try {
+    const gpuName = await detectedGpuName();
     const args = [workerPath, '--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
     for (const inputPath of inputPaths) args.push('--input', inputPath);
-    const transcriptPaths = await runWorker(args);
+    const transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript');
     if (options.mode !== 'transcript') {
+      const chunkCounts = await Promise.all(transcriptPaths.map(async (transcriptPath) => splitTranscript(await fs.readFile(transcriptPath, 'utf8')).length));
+      const totalSteps = chunkCounts.reduce((sum, count) => sum + count * (options.mode === 'summary' ? 2 : 1), 0);
+      let completedSteps = 0;
       let queryModel;
       let modelLabel;
       if (llmBackend === 'local') {
-        sendProgress({ type: 'status', message: 'A transcrição terminou. Iniciando o modelo de linguagem local.' });
+        sendProgress({ type: 'analysis-loading', message: 'A transcrição terminou. Iniciando o Gemma local.' });
         languageServer = await startLanguageServer(llmDevice);
         queryModel = (system, user, maxTokens) => queryLanguageModel(languageServer, system, user, maxTokens);
         modelLabel = 'Gemma 4 local';
@@ -813,7 +858,14 @@ ipcMain.handle('transcription:start', async (event, options) => {
         queryModel = (system, user, maxTokens) => queryRemoteLanguageModel(remoteConfig, system, user, maxTokens);
         modelLabel = `${REMOTE_PROVIDERS[remoteConfig.provider].name} (${remoteConfig.model})`;
       }
-      for (const transcriptPath of transcriptPaths) await writeAnalysis(transcriptPath, outputPath, options.mode, queryModel, modelLabel);
+      sendProgress({ type: 'analysis-start', total: totalSteps });
+      const trackedQuery = async (...queryArgs) => {
+        const result = await queryModel(...queryArgs);
+        completedSteps += 1;
+        sendProgress({ type: 'analysis-progress', completed: completedSteps, total: totalSteps });
+        return result;
+      };
+      for (const transcriptPath of transcriptPaths) await writeAnalysis(transcriptPath, outputPath, options.mode, trackedQuery, modelLabel);
       sendProgress({ type: 'complete', count: transcriptPaths.length, message: options.mode === 'clean' ? 'Transcrições limpas concluídas.' : 'Resumos e pautas concluídos.' });
     }
     return { completed: true, count: inputPaths.length };

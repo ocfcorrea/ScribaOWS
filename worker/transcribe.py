@@ -72,6 +72,7 @@ def transcribe_one(
     language: str | None,
     file_index: int,
     file_count: int,
+    device: str,
 ) -> Path:
     import av
 
@@ -82,7 +83,7 @@ def transcribe_one(
     destination = output_dir / f"{safe_stem(input_path)}_{created}_{uuid.uuid4().hex[:6]}_transcricao.txt"
     temporary = destination.with_suffix(".part")
 
-    emit("file-start", index=file_index, count=file_count, duration=duration)
+    emit("file-start", index=file_index, count=file_count, duration=duration, device=device)
     segments, info = model.transcribe(
         str(input_path),
         language=language,
@@ -100,7 +101,7 @@ def transcribe_one(
                 if clean_text:
                     output.write(f"[{timestamp(segment.start)}] {clean_text}\n")
                 percent = min(100, int((segment.end / duration) * 100)) if duration > 0 else 0
-                emit("progress", index=file_index, count=file_count, percent=percent)
+                emit("progress", index=file_index, count=file_count, percent=percent, device=device)
             output.flush()
             os.fsync(output.fileno())
         os.replace(temporary, destination)
@@ -172,7 +173,7 @@ def run() -> int:
             for index, input_path in enumerate(inputs, start=1):
                 if input_path in completed_paths:
                     continue
-                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs))
+                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device)
                 completed_paths.add(input_path)
             emit("complete", count=len(completed_paths), device=selected_device)
             return 0

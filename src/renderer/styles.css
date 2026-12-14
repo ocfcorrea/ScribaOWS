@@ -114,6 +114,9 @@ h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }
 .progress-copy { display: flex; flex-direction: column; gap: 5px; }
 .progress-copy strong { font-size: 11px; }
 .progress-copy span { color: #607283; font-size: 10px; }
+.progress-hardware { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.progress-hardware span { padding: 5px 8px; border: 1px solid #d4e2f2; border-radius: 12px; background: #fff; color: #395975; font-size: 10px; font-weight: 650; }
+.progress-eta { margin-top: 9px; color: #536b80; font-size: 10px; }
 .progress-panel progress { width: 100%; height: 6px; margin-top: 11px; accent-color: var(--blue); }
 .readiness-list { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; list-style: none; margin: 0; padding: 0; }
 .ready-item { display: flex; align-items: center; gap: 9px; min-height: 43px; padding: 10px 12px; border: 1px solid #e5ebf1; border-radius: 8px; background: #fafbfd; color: #506273; font-size: 11px; }

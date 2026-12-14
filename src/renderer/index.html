@@ -132,10 +132,13 @@
       <ul id="readiness-list" class="readiness-list" aria-live="polite"></ul>
       <div id="blocker-help" class="blocker-help" hidden></div>
       <div id="review-summary" class="review-summary"></div>
+      <div id="review-hardware" class="review-summary"></div>
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>
       <div class="progress-copy"><strong>Processamento local</strong><span id="progress-message">Aguardando início…</span></div>
+      <div class="progress-hardware"><span id="speech-device-flag">Fala: aguardando</span><span id="language-device-flag">IA: aguardando</span></div>
+      <div id="progress-eta" class="progress-eta">Tempo restante: calculando após o primeiro progresso</div>
       <progress id="progress-bar" max="100" value="0"></progress>
     </section>
 
