@@ -8,7 +8,7 @@ Estas regras se aplicam a qualquer agente de IA que leia ou altere este reposit�
 - Não adicione remotos nem publique branches, releases, pacotes, imagens ou documentos.
 - Faça commits locais por fase, como solicitado pelo responsável. Antes de cada commit, examine `git status` e `git diff --staged`.
 - Adicione arquivos explicitamente; não use `git add .` nem `git add -A` sem antes revisar cada arquivo não rastreado.
-- Não reescreva histórico já compartilhado. Como não há push, mantenha os commits locais simples e auditáveis.
+- Não reescreva histórico já compartilhado. Mantenha os commits locais simples e auditáveis; a publicação é feita pelo responsável do projeto.
 
 ## Dados e privacidade
 
