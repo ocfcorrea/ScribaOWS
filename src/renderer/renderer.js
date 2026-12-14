@@ -92,7 +92,7 @@ function configureProgressTimeline(mode) {
       : mode === 'screenshots'
         ? [{ label: 'Capturas', color: '#016D6F', start: 0, end: 100 }]
         : mode === 'download'
-          ? [{ label: 'Download do modelo', color: '#016D6F', start: 0, end: 100 }]
+          ? [{ label: 'Preparação do modelo', color: '#016D6F', start: 0, end: 100 }]
           : wantsReview ? [{ ...speech, start: 0, end: 90 }, { ...review, start: 90, end: 100 }] : [{ ...speech, start: 0, end: 100 }];
   timelineStages = stages.map((stage) => {
     const label = document.createElement('div');
@@ -155,7 +155,7 @@ function updateHardwareAdvice() {
   const selected = choice === 'auto' ? recommended : choice;
   const downloadSize = hardware.modelDownloadBytes?.[selected];
   const notes = [`Qualidade ${choice === 'auto' ? `recomendada: ${speechModelNames[selected] || 'calculando'}` : `escolhida: ${speechModelNames[selected] || selected}`}.`];
-  if (downloadSize) notes.push(`Download inicial aproximado: ${formatSize(downloadSize)}.`);
+  if (downloadSize) notes.push(`Tamanho aproximado para baixar: ${formatSize(downloadSize)}.`);
   if (downloadSize && hardware.modelDiskFreeBytes !== null && hardware.modelDiskFreeBytes < downloadSize + 1024 ** 3) notes.push('Pouco espaço para baixar este modelo; confira o disco antes de iniciar.');
   if (['medium', 'large-v3', 'large-v3-turbo'].includes(selected) && hardware.ramFreeBytes < 4 * 1024 ** 3 && (device === 'cpu' || !capabilities.cudaAvailable)) notes.push('Pouca RAM livre para este modelo na CPU; escolha Automático ou um modelo menor.');
   if (selectedLlmBackend() === 'local' && ['clean', 'summary', 'complete'].includes(selectedMode()) && hardware.ramFreeBytes < 5 * 1024 ** 3) notes.push('Gemma local pode ficar lento ou falhar com pouca RAM livre; uma API remota é opcional.');
@@ -250,7 +250,7 @@ function updateAction() {
     { label: !needsSpeech ? 'Capturas não precisam do mecanismo de fala' : capabilities.transcriptionReady ? 'Mecanismo de reconhecimento de fala pronto' : 'Mecanismo local de fala não está pronto', ok: !needsSpeech || Boolean(capabilities.transcriptionReady) },
     { label: !needsVisual ? 'Componentes de imagens e Word não necessários' : capabilities.visualReady ? 'Componentes de imagens e Word prontos' : 'Instale os componentes de imagens e Word', ok: !needsVisual || Boolean(capabilities.visualReady) },
     { label: mode !== 'screenshots' || hasVideo ? 'Tipo de arquivo adequado' : 'Selecione pelo menos um arquivo de vídeo', ok: mode !== 'screenshots' || hasVideo },
-    { label: !llmMode ? 'Este resultado não precisa de IA para texto' : selectedLlmBackend() === 'remote' ? (remoteAiConfig.configured ? `Serviço de IA configurado: ${remoteAiConfig.providerName}` : 'Configure o serviço de IA') : (capabilities.localLlm?.ready ? 'IA local pronta' : 'IA local será conferida ao iniciar; download somente com autorização'), ok: !llmMode || Boolean(selectedLlmReady) },
+    { label: !llmMode ? 'Este resultado não precisa de IA para texto' : selectedLlmBackend() === 'remote' ? (remoteAiConfig.configured ? `Serviço de IA configurado: ${remoteAiConfig.providerName}` : 'Configure o serviço de IA') : (capabilities.localLlm?.ready ? 'IA local pronta' : 'IA local será conferida ao iniciar; você autoriza qualquer transferência'), ok: !llmMode || Boolean(selectedLlmReady) },
     { label: !needsSpeech ? 'Dispositivo de fala não necessário' : document.querySelector('#device').value !== 'cuda' ? 'Dispositivo de fala disponível' : 'CUDA NVIDIA disponível', ok: !gpuUnavailable },
     { label: supportedMode ? 'Tipo de resultado disponível' : 'Este tipo de resultado ainda está em desenvolvimento', ok: supportedMode },
   ];
@@ -338,7 +338,7 @@ function showWizardStep(step) {
   const prompts = {
     1: 'Selecione as gravações e a pasta onde deseja salvar o resultado.',
     2: 'Escolha o tipo de material que deseja gerar.',
-    3: 'Escolha a qualidade, o idioma e onde a IA deve trabalhar. Downloads serão confirmados ao iniciar.',
+    3: 'Escolha a qualidade, o idioma e onde a IA deve trabalhar. O aplicativo pedirá autorização para baixar modelos.',
     4: 'Revise os requisitos. Se algo impedir o início, esta tela informa como corrigir.',
   };
   wizardFeedback.textContent = prompts[currentWizardStep];

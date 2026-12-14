@@ -111,7 +111,7 @@
         <label data-help="A IA roda neste computador. Se o modelo ainda não estiver instalado, o aplicativo pedirá autorização para baixá-lo ao iniciar."><input type="radio" name="llm-backend" value="local" checked><span>No meu computador — privado, sem chave</span></label>
         <label data-help="O texto da transcrição será enviado ao provedor que você configurar, somente após sua confirmação. Pode haver cobrança."><input type="radio" name="llm-backend" value="remote"><span>Serviço de IA na internet — configurar acesso</span></label>
       </fieldset>
-      <p class="llm-hardware-note">Se escolher IA local, o aplicativo confere o Gemma ao iniciar e pede autorização antes de qualquer download. Sem placa dedicada, ele também funciona pelo processador, com mais tempo de espera.</p>
+      <p class="llm-hardware-note">Se escolher IA local, o aplicativo confere o Gemma ao iniciar e pede autorização antes de baixar qualquer arquivo. Sem placa dedicada, ele também funciona pelo processador, com mais tempo de espera.</p>
       <div id="remote-model-panel" class="remote-model-panel" hidden>
         <div class="remote-fields">
           <label class="field" data-help="Escolha a empresa que fornece a IA. Sua conta precisa ter acesso ao modelo desejado."><span>Empresa de IA</span><select id="remote-provider"><option value="openai">OpenAI API (modelos ChatGPT)</option><option value="anthropic">Anthropic API (Claude)</option><option value="gemini">Google AI Studio (Gemini)</option><option value="deepseek">DeepSeek API</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="opencode">OpenCode Console API</option><option value="custom">Outro endpoint compatível</option></select></label>

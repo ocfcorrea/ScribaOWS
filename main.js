@@ -63,6 +63,11 @@ const LOCAL_LLM = Object.freeze({
   modelFile: 'gemma-4-E2B_q4_0-it.gguf',
 });
 
+const SPEECH_MODEL_LABELS = Object.freeze({
+  tiny: 'Mínimo', base: 'Leve', small: 'Equilibrado', medium: 'Detalhado',
+  'large-v3-turbo': 'Avançado', 'large-v3': 'Máximo',
+});
+
 const REMOTE_PROVIDERS = Object.freeze({
   groq: { name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', protocol: 'chat' },
   openrouter: { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', protocol: 'chat' },
@@ -151,9 +156,9 @@ async function downloadVerified(url, destination, expectedBytes, expectedSha256,
   const partialPath = `${destination}.part`;
   const signal = cancelSignal ? AbortSignal.any([cancelSignal, AbortSignal.timeout(3 * 60 * 60 * 1000)]) : AbortSignal.timeout(3 * 60 * 60 * 1000);
   const response = await fetch(url, { redirect: 'follow', signal });
-  if (!response.ok || !response.body) throw new Error(`Download do ${label} indisponível (HTTP ${response.status}).`);
+  if (!response.ok || !response.body) throw new Error(`Não foi possível baixar ${label} (HTTP ${response.status}).`);
   const declaredHeader = response.headers.get('content-length');
-  if (declaredHeader !== null && Number(declaredHeader) !== expectedBytes) throw new Error(`Tamanho inesperado no download do ${label}.`);
+  if (declaredHeader !== null && Number(declaredHeader) !== expectedBytes) throw new Error(`O arquivo recebido para ${label} tem tamanho inesperado.`);
 
   const handle = await fs.open(partialPath, 'w');
   const hash = createHash('sha256');
@@ -161,12 +166,12 @@ async function downloadVerified(url, destination, expectedBytes, expectedSha256,
   try {
     for await (const chunk of response.body) {
       received += chunk.byteLength;
-      if (received > expectedBytes) throw new Error(`O download do ${label} excedeu o tamanho esperado.`);
+      if (received > expectedBytes) throw new Error(`O arquivo recebido para ${label} excedeu o tamanho esperado.`);
       hash.update(chunk);
       let offset = 0;
       while (offset < chunk.byteLength) {
         const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset, null);
-        if (bytesWritten < 1) throw new Error(`Não foi possível gravar o download do ${label}.`);
+        if (bytesWritten < 1) throw new Error(`Não foi possível gravar o arquivo de ${label}.`);
         offset += bytesWritten;
       }
       sendLlmProgress({ type: 'download', label, percent: Math.floor(received / expectedBytes * 100) });
@@ -606,14 +611,14 @@ async function ensureLocalLanguageModel(job) {
   if (languageModelInstalling) throw new Error('A preparação do modelo local já está em andamento.');
   const state = await localLlmState();
   if (state.ready) return state;
-  sendProgress({ type: 'status', message: 'A IA local precisa de um download. Confirme ou cancele na janela aberta.' });
+  sendProgress({ type: 'status', message: 'A IA local precisa baixar arquivos. Confirme ou cancele na janela aberta.' });
   const confirmation = await dialog.showMessageBox(mainWindow, {
     type: 'warning',
     buttons: ['Baixar Gemma local', 'Cancelar'],
     defaultId: 1,
     cancelId: 1,
     title: 'Preparar IA local para este resultado',
-    message: `O download exige aproximadamente ${((LOCAL_LLM.modelBytes + (state.runtimeInstalled ? 0 : LOCAL_LLM.runtimeBytes)) / 1e9).toFixed(2)} GB de espaço livre.`,
+    message: `Para baixar, reserve aproximadamente ${((LOCAL_LLM.modelBytes + (state.runtimeInstalled ? 0 : LOCAL_LLM.runtimeBytes)) / 1e9).toFixed(2)} GB de espaço livre.`,
     detail: `O modelo Gemma 4 E2B Q4 (cerca de 3,35 GB)${state.runtimeInstalled ? '' : ' e o runtime llama.cpp para Vulkan (cerca de 38 MB)'} serão baixados do Google Gemma (Hugging Face) e do projeto llama.cpp (GitHub), e armazenados no diretório local do aplicativo. Os arquivos de áudio, vídeo e transcrição não são enviados. O modelo não está incluído no Git. Em placas com pouca VRAM, parte do processamento pode ocorrer na memória RAM/CPU e ficar mais lento.`,
   });
   throwIfCanceled(job);
@@ -1011,7 +1016,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
   transcriptionRunning = true;
   let remoteConfig = null;
   try {
-  if (languageModelInstalling) throw new Error('Aguarde o fim do download do modelo local.');
+  if (languageModelInstalling) throw new Error('Aguarde o fim da preparação do modelo local.');
   if (!options || !['transcript', 'clean', 'summary', 'screenshots', 'complete'].includes(options.mode)) throw new Error('Selecione um tipo de resultado válido.');
   const llmBackend = options.llmBackend === 'remote' ? 'remote' : 'local';
   const includeVisualText = options.mode === 'complete' && options.includeVisualText === true;
@@ -1052,9 +1057,9 @@ ipcMain.handle('transcription:start', async (event, options) => {
       buttons: ['Baixar o modelo', 'Cancelar'],
       defaultId: 0,
       cancelId: 1,
-      title: 'Download inicial do modelo',
-      message: `O modelo de fala “${model}” ainda não está neste computador.`,
-      detail: 'Para continuar, o aplicativo baixará os pesos do modelo do Hugging Face e os guardará localmente. Nenhum vídeo, áudio ou transcrição será enviado. Depois do download, a transcrição pode funcionar sem internet.',
+      title: 'Preparar modelo de fala',
+      message: `O modelo de fala “${SPEECH_MODEL_LABELS[model] || model}” ainda não está neste computador.`,
+      detail: 'Para continuar, o aplicativo baixará os pesos do modelo do Hugging Face e os guardará localmente. Nenhum vídeo, áudio ou transcrição será enviado. Depois de baixar, a transcrição pode funcionar sem internet.',
     });
     if (confirmation.response !== 0) {
       if (remoteConfig) remoteConfig.apiKey = '';
