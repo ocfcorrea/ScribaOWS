@@ -92,11 +92,13 @@
       </div>
       <div class="settings-grid">
         <label class="field"><span>Processamento de fala</span><select id="device"><option value="auto">Automático (GPU se disponível)</option><option value="cuda">NVIDIA CUDA</option><option value="cpu">Somente CPU</option></select></label>
-        <label class="field"><span>Modelo de fala</span><select id="model"><option value="small" selected>Small — equilibrado</option><option value="medium">Medium — maior uso de memória</option><option value="large-v3-turbo">Large v3 Turbo — melhor qualidade, mais recursos</option><option value="base">Base — menor</option></select></label>
+        <label class="field"><span>Modelo de fala</span><select id="model"><option value="auto" selected>Automático — recomendado para este computador</option><option value="tiny">Tiny — menor e mais rápido</option><option value="base">Base — leve</option><option value="small">Small — equilibrado</option><option value="medium">Medium — maior uso de memória</option><option value="large-v3-turbo">Large v3 Turbo — qualidade alta</option><option value="large-v3">Large v3 — uso intenso de memória</option></select></label>
         <label class="field"><span>Idioma falado</span><select id="language"><option value="auto" selected>Detectar automaticamente</option><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option><option value="fr">Francês</option></select></label>
         <label class="field"><span>Modelo Gemma</span><select id="llm-device"><option value="auto" selected>Automático (Vulkan se disponível)</option><option value="cpu">Somente CPU</option></select></label>
         <label class="check-field setting-disabled"><input id="join-timeline" type="checkbox" checked disabled><span><strong>Concatenar gravações na mesma linha do tempo</strong><small>No DOCX completo, os timestamps da segunda gravação continuam após o fim da primeira.</small></span></label>
       </div>
+      <p id="hardware-diagnostics" class="engine-help" role="status">Verificando memória e espaço livre…</p>
+      <p id="model-advice" class="engine-help">O modelo automático se ajusta aos recursos disponíveis.</p>
       <div id="speech-engine-status" class="engine-status" role="status">Verificando o mecanismo de reconhecimento de fala…</div>
       <div id="visual-engine-status" class="engine-status" role="status">Verificando extração de imagens e Word…</div>
       <p id="speech-engine-help" class="engine-help">O Gemma cria limpeza e resumo. A transcrição da fala depende também do mecanismo local Whisper, que é um componente separado.</p>

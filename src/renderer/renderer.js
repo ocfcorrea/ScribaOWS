@@ -96,6 +96,29 @@ function formatSize(bytes) {
   return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
+function updateHardwareAdvice() {
+  const hardware = capabilities.hardware;
+  const diagnostics = document.querySelector('#hardware-diagnostics');
+  const advice = document.querySelector('#model-advice');
+  if (!hardware) {
+    diagnostics.textContent = 'Verificando memória e espaço livre…';
+    return;
+  }
+  const measured = (bytes) => Number.isFinite(bytes) && bytes >= 0 ? formatSize(bytes) : 'não medido';
+  diagnostics.textContent = `RAM livre: ${measured(hardware.ramFreeBytes)} de ${measured(hardware.ramTotalBytes)} · VRAM NVIDIA livre: ${measured(hardware.vramFreeBytes)} · espaço para modelos: ${measured(hardware.modelDiskFreeBytes)} · destino: ${measured(hardware.outputDiskFreeBytes)}.`;
+  const device = document.querySelector('#device').value;
+  const choice = document.querySelector('#model').value;
+  const recommended = device === 'cpu' ? capabilities.recommendations?.cpu : capabilities.recommendations?.auto;
+  const selected = choice === 'auto' ? recommended : choice;
+  const downloadSize = hardware.modelDownloadBytes?.[selected];
+  const notes = [`Modelo ${choice === 'auto' ? `automático: ${selected || 'calculando'}` : `escolhido: ${selected}`}.`];
+  if (downloadSize) notes.push(`Download inicial aproximado: ${formatSize(downloadSize)}.`);
+  if (downloadSize && hardware.modelDiskFreeBytes !== null && hardware.modelDiskFreeBytes < downloadSize + 1024 ** 3) notes.push('Pouco espaço para baixar este modelo; confira o disco antes de iniciar.');
+  if (['medium', 'large-v3', 'large-v3-turbo'].includes(selected) && hardware.ramFreeBytes < 4 * 1024 ** 3 && (device === 'cpu' || !capabilities.cudaAvailable)) notes.push('Pouca RAM livre para este modelo na CPU; escolha Automático ou um modelo menor.');
+  if (selectedLlmBackend() === 'local' && ['clean', 'summary', 'complete'].includes(selectedMode()) && hardware.ramFreeBytes < 5 * 1024 ** 3) notes.push('Gemma local pode ficar lento ou falhar com pouca RAM livre; uma API remota é opcional.');
+  advice.textContent = notes.join(' ');
+}
+
 function formatTime(seconds) {
   const total = Math.max(0, Math.round(seconds));
   const hours = Math.floor(total / 3600);
@@ -162,6 +185,7 @@ function updateAction() {
   const llmMode = ['clean', 'summary', 'complete'].includes(mode);
   const needsSpeech = mode !== 'screenshots';
   const needsVisual = ['screenshots', 'complete'].includes(mode);
+  updateHardwareAdvice();
   const selectedLlmReady = selectedLlmBackend() === 'remote' ? remoteAiConfig.configured : capabilities.localLlm?.ready;
   const gpuUnavailable = needsSpeech && document.querySelector('#device').value === 'cuda' && !capabilities.cudaAvailable;
   const hasVideo = [...files.values()].some((file) => /\.(mp4|m4v|mov|mkv|avi|webm)$/i.test(file.name));
@@ -374,6 +398,7 @@ chooseOutput.addEventListener('click', async () => {
     if (name) {
       outputName.textContent = name;
       outputSelected = true;
+      capabilities.hardware = await window.localApp.getDiagnostics();
     }
     updateAction();
   } catch {
@@ -504,6 +529,7 @@ document.querySelector('#delete-remote-ai').addEventListener('click', async () =
 });
 
 document.querySelector('#device').addEventListener('change', updateAction);
+document.querySelector('#model').addEventListener('change', updateAction);
 document.querySelector('#llm-device').addEventListener('change', updateAction);
 
 function speechShare() {

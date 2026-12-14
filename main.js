@@ -8,8 +8,10 @@ const { safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const { existsSync, mkdirSync } = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { randomUUID, createHash } = require('node:crypto');
 const { parseOpenCodeCatalog } = require('./lib/opencode-catalog');
+const { MODEL_DOWNLOAD_BYTES, recommendSpeechModel } = require('./lib/hardware');
 
 app.setName('ScribaOWS');
 const legacyUserDataPath = path.join(app.getPath('appData'), 'Transcricao Local');
@@ -369,6 +371,31 @@ async function detectedGpuName() {
   return rows[0]?.trim() || null;
 }
 
+async function freeDiskBytes(directory) {
+  if (!directory) return null;
+  try {
+    const stats = await fs.statfs(directory);
+    return Number(stats.bavail) * Number(stats.bsize);
+  } catch { return null; }
+}
+
+async function hardwareDiagnostics(cudaAvailable) {
+  const [gpuMemoryRows, modelDiskFreeBytes, outputDiskFreeBytes] = await Promise.all([
+    cudaAvailable ? queryNvidiaSmi('gpu=memory.free') : Promise.resolve([]),
+    freeDiskBytes(modelDirectory),
+    freeDiskBytes(outputPath),
+  ]);
+  const freeMiB = Number(gpuMemoryRows[0]);
+  return {
+    ramTotalBytes: os.totalmem(),
+    ramFreeBytes: os.freemem(),
+    vramFreeBytes: Number.isFinite(freeMiB) && freeMiB > 0 ? freeMiB * 1024 ** 2 : null,
+    modelDiskFreeBytes,
+    outputDiskFreeBytes,
+    modelDownloadBytes: MODEL_DOWNLOAD_BYTES,
+  };
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1120,
@@ -477,7 +504,17 @@ ipcMain.handle('output:select', async (event) => {
 ipcMain.handle('app:capabilities', async (event) => {
   assertTrustedSender(event);
   const [state, visualReady, gpuName, localLlm, remoteAi] = await Promise.all([probeWorker(), probeReportWorker(), detectedGpuName(), localLlmState(), remoteAiStatus()]);
-  return { ...state, visualReady, gpuName, localLlm, remoteAi, rendererNetworkEnabled: false };
+  const hardware = await hardwareDiagnostics(true);
+  const recommendations = {
+    auto: recommendSpeechModel({ ...hardware, cudaAvailable: state.cudaAvailable }),
+    cpu: recommendSpeechModel(hardware, 'cpu'),
+  };
+  return { ...state, visualReady, gpuName, localLlm, remoteAi, hardware, recommendations, rendererNetworkEnabled: false };
+});
+
+ipcMain.handle('app:diagnostics', async (event) => {
+  assertTrustedSender(event);
+  return hardwareDiagnostics(true);
 });
 
 ipcMain.handle('remote-ai:opencode-models', async (event) => {
@@ -903,8 +940,11 @@ ipcMain.handle('transcription:start', async (event, options) => {
   }
   if (!Array.isArray(options.ids) || options.ids.length === 0 || options.ids.length > 50) throw new Error('Selecione de 1 a 50 gravações.');
   if (!outputPath) throw new Error('Escolha uma pasta de saída.');
-  const model = ['tiny', 'base', 'small', 'medium', 'large-v3', 'large-v3-turbo'].includes(options.model) ? options.model : 'small';
+  const requestedModel = ['tiny', 'base', 'small', 'medium', 'large-v3', 'large-v3-turbo'].includes(options.model) ? options.model : 'auto';
   const device = ['auto', 'cuda', 'cpu'].includes(options.device) ? options.device : 'auto';
+  const model = options.mode === 'screenshots' ? null : requestedModel === 'auto'
+    ? recommendSpeechModel({ ...(await hardwareDiagnostics(device !== 'cpu')), cudaAvailable: device !== 'cpu' && (await probeWorker()).cudaAvailable }, device)
+    : requestedModel;
   const language = ['auto', 'pt', 'en', 'es', 'fr'].includes(options.language) ? options.language : 'auto';
   const llmDevice = ['auto', 'cpu'].includes(options.llmDevice) ? options.llmDevice : 'auto';
   const inputPaths = options.ids.map((id) => selectedPaths.get(id));
