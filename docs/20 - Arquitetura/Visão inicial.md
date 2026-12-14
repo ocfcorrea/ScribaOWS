@@ -64,7 +64,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 
 ## Observação
 
-Transcrição limpa, resumo e API remota precisam de validação funcional com usuário/modelo configurado. Capturas e DOCX completo continuam pendentes.
+Transcrição limpa, resumo e API remota ainda precisam de validação funcional com um modelo/conta configurados. Capturas e DOCX completo estão conectados: um worker PyAV/Pillow amostra pontos do vídeo, salva JPEG/JSON e monta o DOCX com python-docx. O sumário usa um campo nativo do Word e deve ser atualizado ao abrir. A seleção de capturas mede mudança visual; não extrai nem compreende texto dos slides. Testes sintéticos verificam imagens intercaladas, campos Word e timestamps consolidados.
 
 ## Presets remotos de IA (atualização 2026-12-13)
 

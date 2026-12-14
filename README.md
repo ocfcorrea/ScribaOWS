@@ -11,15 +11,15 @@ Aplicativo desktop local-first para transformar gravações de aulas e reuniões
 - GPU NVIDIA é opcional; processamento em CPU deve continuar disponível.
 - Recursos de linguagem podem usar um runtime `llama.cpp` gerenciado pelo próprio aplicativo e o modelo Gemma local, sem instalar Ollama.
 - Dados temporários, modelos e resultados ficam fora do controle de versão.
-- O sumário do `.docx` será um campo nativo do Word, com paginação atualizável.
+- O sumário do `.docx` usa um campo nativo do Word, com paginação atualizável ao abrir o documento.
 
-## Modos planejados
+## Modos disponíveis
 
 1. **Transcrição:** texto reconhecido com timestamps, processado localmente.
 2. **Transcrição limpa:** correção de hesitações e repetições, sem resumir o conteúdo; requer modelo de linguagem local ou API.
 3. **Resumo e pautas:** síntese organizada, tópicos, perguntas e encaminhamentos; requer modelo de linguagem.
-4. **Capturas da apresentação:** extração local de quadros relevantes; descrever o conteúdo visual com IA será opcional.
-5. **Completo:** relatório, transcrição com timestamps, capturas intercaladas e `.docx` com sumário automático do Word.
+4. **Capturas da apresentação:** extração local de quadros quando a imagem muda, com arquivos JPEG e manifesto JSON com timestamps. Precisa de vídeo; não usa reconhecimento de fala nem chave de IA.
+5. **Completo:** TXT original, TXT limpo, resumo Markdown, capturas e `.docx` com transcrição original intercalada com imagens, versão limpa e sumário nativo do Word. Usa reconhecimento de fala local e Gemma local ou API remota para a parte textual.
 
 ## Desenvolvimento local
 
@@ -37,6 +37,18 @@ Para instalar também as bibliotecas CUDA/cuDNN e permitir o uso da GPU NVIDIA:
 .\scripts\setup-local.ps1 -EnableNvidia
 ```
 
+No assistente, selecione um ou mais arquivos diretamente no disco, escolha a pasta de saída, o resultado desejado e os recursos. A opção **Concatenar gravações** soma as durações no DOCX; desmarque para manter os horários individuais. Capturas cria uma pasta de JPEG e um manifesto JSON. Completo também cria TXT original, TXT limpo, resumo Markdown e um DOCX. Abra o DOCX no Word e atualize o campo de sumário para calcular os números de página após a paginação da máquina. O aplicativo marca o campo para atualização ao abrir.
+
+As capturas usam diferenças visuais locais e examinam até cerca de 120 pontos por gravação. Não há OCR nem interpretação automática dos slides: texto, fórmulas, códigos e diagramas visíveis precisam de conferência humana. O resumo é gerado a partir da transcrição de áudio; portanto, ele não descreve conteúdo que apareça apenas na tela. A transcrição original fica preservada no DOCX junto às imagens para auditoria, além da versão limpa criada por IA.
+
+Para verificar o gerador com vídeos criados pelo próprio teste, sem mídia pessoal:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --check main.js
+node --check src\renderer\renderer.js
+```
+
 A primeira transcrição pergunta antes de baixar o modelo escolhido. Os pesos do modelo ficam no diretório de dados local do aplicativo; o vídeo, áudio e texto não são enviados. Para NVIDIA no Windows, o perfil GPU instala cuBLAS, CUDA Runtime 12 e cuDNN 9 no ambiente isolado; o worker adiciona as DLLs apenas ao processo local. Sem CUDA compatível, selecione Automático ou CPU. O PyAV está fixado em 18.1.0 para manter compatibilidade com faster-whisper 1.2.1.
 
 ### Escolha do modelo de linguagem
@@ -49,7 +61,7 @@ Para cada tarefa remota, uma caixa de diálogo informa provedor, modelo e númer
 
 ### Modelo de linguagem local
 
-Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. Com os modelos instalados, limpeza e resumo locais ficam disponíveis; capturas e DOCX ainda estão em desenvolvimento.
+Na interface, **Preparar modelo local** pede confirmação antes de baixar o runtime Windows Vulkan do `llama.cpp` (aprox. 38 MB) e o Gemma 4 E2B Q4 (aprox. 3,35 GB). Os arquivos ficam em `%APPDATA%\Transcricao Local\runtime` e `language-models`, fora do repositório. O runtime é uma cópia portable gerenciada pelo aplicativo; não requer instalação separada de Ollama nem do CUDA Toolkit. O backend Vulkan depende de um driver compatível; em NVIDIA, a disponibilidade e velocidade dependem do driver. Com os modelos instalados, limpeza, resumo e modo Completo locais ficam disponíveis.
 
 O instalador fixa o release `b13144` do `llama.cpp` e valida SHA-256 do pacote e dos pesos antes de usá-los. Os pesos do modelo são distribuídos pelo repositório oficial Google Gemma no Hugging Face. O download grande requer conexão e espaço em disco; não há retomada após interrupção nesta fase. A RTX 3070 de 8 GB pode acomodar o modelo Q4 com contexto conservador, mas o uso real depende da memória disponível. Em GPU de 2 GB, o runtime pode descarregar apenas parte das camadas e usar RAM/CPU, com desempenho menor; não promete execução rápida ou compatível em qualquer máquina.
 
@@ -57,7 +69,9 @@ Ao gerar limpeza ou resumo, o aplicativo inicia um processo local protegido por 
 
 O runtime Vulkan fixado neste protótipo é um build pré-lançamento do projeto `llama.cpp`; antes de distribuir o aplicativo, revisar atualização, licença/avisos de terceiros e origem dos binários. A integração remota atual limita-se aos provedores mencionados e a modelos compatíveis com chat completions. Ela requer opt-in e aviso por tarefa; opções gratuitas podem ter cotas variáveis e não são garantidas.
 
-O modelo de fala `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A transcrição cria TXT por arquivo com timestamps. Com o Gemma local instalado, os modos **Transcrição limpa** e **Resumo e pautas** também executam localmente e criam TXT/Markdown correspondentes. Capturas da apresentação e DOCX completo ainda não estão implementados. A integração do LLM ainda precisa de validação ponta a ponta com o modelo baixado; não processe conteúdo sensível sem revisar as saídas geradas automaticamente.
+As novas dependências são `python-docx` 1.2.0 (MIT) e Pillow 12.3.0 (MIT-CMU). O código PyAV declara BSD-3-Clause, mas há [relato sobre FFmpeg GPL nos wheels distribuídos](https://github.com/PyAV-Org/PyAV/issues/2270); antes de empacotar ou redistribuir binários, revise as licenças efetivas dos wheels e codecs. Consulte [python-docx](https://pypi.org/project/python-docx/) e [Pillow](https://pypi.org/project/pillow/12.3.0/) para a origem e os avisos das bibliotecas.
+
+O modelo de fala `small` já foi baixado neste computador para a pasta local de dados do aplicativo; modelos e mídia não fazem parte do Git. A transcrição cria TXT por arquivo com timestamps. Com o Gemma local instalado, os modos **Transcrição limpa**, **Resumo e pautas** e **Completo** criam TXT/Markdown correspondentes. O modo **Capturas** salva JPEG e JSON sem Gemma. O DOCX usa as saídas textuais e capturas locais. A síntese de IA precisa ser conferida contra a gravação; a seleção visual detecta mudanças de quadro, mas ainda não interpreta texto de slides, códigos ou diagramas.
 
 ## Estado do projeto
 
@@ -68,7 +82,8 @@ O modelo de fala `small` já foi baixado neste computador para a pasta local de 
 - Fase 5: inferência Gemma local para transcrição limpa e resumo/pautas, processando trechos com timestamps.
 - Fase 6: minimização das variáveis de ambiente herdadas pelo runtime local.
 - Fase 7: instalação/verificação local do runtime portable Vulkan.
-- Fase 8: configuração opcional de provedores remotos com chave protegida por safeStorage e consentimento por processamento; capturas e DOCX continuam pendentes.
+- Fase 8: configuração opcional de provedores remotos com chave protegida por safeStorage e consentimento por processamento.
+- Fase 12: extração de capturas, manifesto JSON, relatório DOCX com imagens intercaladas, timestamps consolidados e sumário do Word.
 
 Consulte [[docs/00 - Início/Índice do projeto|o índice das notas]] para navegar pela documentação.
 
@@ -90,7 +105,7 @@ Ainda não definida. Não redistribua o projeto até a licença ser escolhida e 
 
 O aplicativo conduz a pessoa por quatro etapas: gravações e destino, tipo de resultado, recursos locais/remotos e revisão antes de iniciar. A linha do tempo superior permite voltar a qualquer etapa. A revisão enumera os bloqueios para iniciar; em particular, Gemma é separado do motor de fala Whisper, necessário para transcrever áudio/vídeo. Se o Whisper não estiver pronto, a tela aponta o comando de instalação e a reinicialização necessária.
 
-Os modos Capturas da apresentação e Completo aparecem desabilitados com a indicação “Em desenvolvimento” enquanto ainda não estiverem conectados ao processamento. Quando o Gemma já estiver instalado, o botão passa a se chamar “Verificar novamente” e atualiza o estado do modelo/runtime, em vez de aparentar que vai iniciar a gravação.
+Os cinco modos estão disponíveis. Em Capturas, a etapa Recursos dispensa Whisper e Gemma. Em Completo, a revisão exige fala local e Gemma ou API remota; a caixa de confirmação remota informa que apenas texto transcrito será transmitido. Quando o Gemma já estiver instalado, o botão passa a se chamar “Verificar novamente” e atualiza o estado do modelo/runtime.
 ### Tempo e dispositivo durante o processamento
 
 O progresso mostra tempo decorrido e uma estimativa baseada no avanço medido: percentual da gravação atual durante o reconhecimento de fala e número de chamadas concluídas durante a análise. Antes de haver progresso suficiente, a tela informa que está calculando; a estimativa pode mudar entre arquivos e trechos. A revisão informa o dispositivo planejado. Durante a execução, as etiquetas mostram se a fala usa CUDA/CPU e quantas camadas do Gemma o runtime carregou efetivamente na GPU; quando não é possível confirmar, o aplicativo informa isso explicitamente.
