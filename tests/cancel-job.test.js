@@ -11,15 +11,17 @@ test('abre a pasta somente após um processamento concluído', async () => {
   fs.mkdirSync(buildRoot, { recursive: true });
   const testRoot = fs.mkdtempSync(path.join(buildRoot, 'cancel-test-'));
   const mediaPath = path.join(testRoot, 'synthetic.mp4');
+  const pythonStubPath = path.join(testRoot, 'python.exe');
   fs.writeFileSync(mediaPath, 'synthetic fixture');
+  fs.writeFileSync(pythonStubPath, 'synthetic worker fixture');
+  const originalPythonPath = process.env.TRANSCRICAO_PYTHON;
+  process.env.TRANSCRICAO_PYTHON = pythonStubPath;
   const outputDir = path.join(testRoot, 'output');
   fs.mkdirSync(outputDir);
 
   const handlers = new Map();
   const openedDirectories = [];
-  const completionDialogs = [];
   let completeNextJob = false;
-  let completionChoice = 0;
   let workerStarted;
   const started = new Promise((resolve) => { workerStarted = resolve; });
   const app = {
@@ -32,7 +34,7 @@ test('abre a pasta somente após um processamento concluído', async () => {
     app, safeStorage: {}, BrowserWindow: class {},
     dialog: {
       showOpenDialog: async (_window, options) => ({ canceled: false, filePaths: options.properties.includes('openDirectory') ? [outputDir] : [mediaPath] }),
-      showMessageBox: async (_window, options) => { completionDialogs.push(options); return { response: completionChoice }; },
+      showMessageBox: async () => ({ response: 0 }),
     },
     shell: { openPath: async (directory) => { openedDirectories.push(directory); return ''; } },
     ipcMain: { handle(name, handler) { handlers.set(name, handler); } },
@@ -56,13 +58,13 @@ test('abre a pasta somente após um processamento concluído', async () => {
         queueMicrotask(() => {
           child.stdout.write('{"ready":true}\n');
           child.exitCode = 0;
-          child.emit('close', 0);
+          setImmediate(() => child.emit('close', 0));
         });
       } else if (args.includes('screenshots')) queueMicrotask(() => {
         if (!completeNextJob) return workerStarted();
-        child.stdout.write('{"type":"result","captures":1}\n');
+        child.stdout.write(`${JSON.stringify({ schemaVersion: 1, type: 'result', captures: 1, manifest: path.join(outputDir, 'manifest.json') })}\n`);
         child.exitCode = 0;
-        child.emit('close', 0);
+        setImmediate(() => child.emit('close', 0));
       });
       return child;
     } };
@@ -73,25 +75,25 @@ test('abre a pasta somente após um processamento concluído', async () => {
     require('../main');
     const event = { senderFrame: { url: 'app://ui/index.html' } };
     const media = await handlers.get('media:select')(event);
+    const duplicateSelection = await handlers.get('media:select')(event);
+    assert.deepEqual(duplicateSelection, media, 'o mesmo arquivo deve conservar o identificador existente');
     await handlers.get('output:select')(event);
     const job = handlers.get('transcription:start')(event, { mode: 'screenshots', ids: [media[0].id] });
     await started;
     assert.deepEqual(handlers.get('transcription:cancel')(event), { accepted: true });
     assert.deepEqual(await job, { canceled: true, interrupted: true });
-    await assert.rejects(handlers.get('output:completion-prompt')(event), /não está mais disponível/);
-    assert.equal(completionDialogs.length, 0);
+    await assert.rejects(handlers.get('output:completion-status')(event), /não está mais disponível/);
 
     completeNextJob = true;
     assert.deepEqual(await handlers.get('transcription:start')(event, { mode: 'screenshots', ids: [media[0].id] }), { completed: true, captures: 1 });
-    assert.deepEqual(await handlers.get('output:completion-prompt')(event), { opened: true });
-    assert.deepEqual(openedDirectories, [outputDir]);
-    assert.deepEqual(completionDialogs[0].buttons, ['Abrir pasta', 'Fechar']);
-
-    completionChoice = 1;
-    assert.deepEqual(await handlers.get('output:completion-prompt')(event), { opened: false });
+    const completionStatus = await handlers.get('output:completion-status')(event);
+    assert.equal(typeof completionStatus.donationQrAvailable, 'boolean');
+    assert.deepEqual(await handlers.get('output:open-completed')(event), { opened: true });
     assert.deepEqual(openedDirectories, [outputDir]);
   } finally {
     Module._load = originalLoad;
+    if (originalPythonPath === undefined) delete process.env.TRANSCRICAO_PYTHON;
+    else process.env.TRANSCRICAO_PYTHON = originalPythonPath;
     assert.equal(path.dirname(testRoot), buildRoot);
     fs.rmSync(testRoot, { recursive: true, force: true });
   }

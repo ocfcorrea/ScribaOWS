@@ -18,12 +18,23 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
+try:
+    from worker.errors import safe_worker_error
+except ModuleNotFoundError:  # execução como script isolado no worker empacotado
+    from errors import safe_worker_error
+
 STAMP = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\]\s*(.*)$")
 ANY_STAMP = re.compile(r"\[(\d{2}):(\d{2}):(\d{2})\]")
+XML_ILLEGAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def clean_text(value: object) -> str:
+    """Remove caracteres que não podem ser serializados em XML 1.0/Word."""
+    return XML_ILLEGAL.sub("", str(value))
 
 
 def emit(kind: str, **data: object) -> None:
-    sys.stdout.buffer.write((json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.write((json.dumps({"schemaVersion": 1, "type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
     sys.stdout.buffer.flush()
 
 
@@ -116,12 +127,12 @@ def add_field(paragraph, instruction: str, placeholder: str = "") -> None:
 def add_capture(document: Document, item: dict, joined: bool) -> None:
     timestamp = clock(item["global_seconds"] if joined else item["local_seconds"])
     caption = document.add_paragraph(style="Caption")
-    caption.add_run(f"[{timestamp}] Captura da apresentação — gravação {item['file_index']}")
+    caption.add_run(clean_text(f"[{timestamp}] Captura da apresentação — gravação {item['file_index']}"))
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.add_run().add_picture(item["path"], width=Inches(5.8))
     if item.get("ocr_text"):
-        document.add_paragraph(f"[{timestamp}] Texto na tela (OCR, confira na imagem): {item['ocr_text']}")
+        document.add_paragraph(clean_text(f"[{timestamp}] Texto na tela (OCR, confira na imagem): {item['ocr_text']}"))
 
 
 def read_capture_manifest(manifest: Path, output: Path, inputs: list[Path]) -> tuple[list[dict], list[float]]:
@@ -153,7 +164,7 @@ def read_capture_manifest(manifest: Path, output: Path, inputs: list[Path]) -> t
 
 def add_markdown(document: Document, contents: str, offset: float = 0.0) -> None:
     for raw in contents.splitlines():
-        line = shift_stamps(raw.strip(), offset)
+        line = clean_text(shift_stamps(raw.strip(), offset))
         if not line:
             continue
         if line.startswith("#"):
@@ -186,14 +197,14 @@ def make_report(output: Path, inputs: list[Path], transcript_paths: list[Path], 
     document.add_paragraph("O tema e a conclusão devem ser conferidos no resumo gerado a seguir. Quando não aparecerem na fala, não são inferidos das imagens.")
     document.add_heading("2. Ata detalhada por blocos temáticos", 1)
     for index, summary_path in enumerate(summary_paths, start=1):
-        document.add_heading(f"Gravação {index}: {inputs[index - 1].name}", 2)
+        document.add_heading(clean_text(f"Gravação {index}: {inputs[index - 1].name}"), 2)
         add_markdown(document, summary_path.read_text(encoding="utf-8"), sum(durations[:index - 1]) if joined else 0)
     document.add_heading("3. Pontos de atenção, dúvidas e próximos passos", 1)
     document.add_paragraph("Veja as seções de perguntas, decisões e próximos passos de cada gravação na ata acima. Verifique os trechos [inaudível] e as capturas cuja tela esteja [ilegível].")
     document.add_heading("4. Transcrição com capturas", 1)
     offset = 0.0
     for index, (source, transcript) in enumerate(zip(inputs, transcript_paths), start=1):
-        document.add_heading(f"Gravação {index}: {source.name}", 2)
+        document.add_heading(clean_text(f"Gravação {index}: {source.name}"), 2)
         reviewed = transcript.stem.endswith("_corrigida")
         document.add_paragraph("Texto corrigido na revisão. O TXT reconhecido automaticamente foi preservado separadamente para conferência com o áudio." if reviewed else "Texto reconhecido automaticamente, preservado para conferência com o áudio.")
         pending = sorted((item for item in captures if item["file_index"] == index), key=lambda item: item["local_seconds"])
@@ -207,17 +218,17 @@ def make_report(output: Path, inputs: list[Path], transcript_paths: list[Path], 
                 add_capture(document, pending[position], joined)
                 position += 1
             stamp = clock(local_seconds + offset if joined else local_seconds)
-            document.add_paragraph(f"[{stamp}] {match[4]}")
+            document.add_paragraph(clean_text(f"[{stamp}] {match[4]}"))
         while position < len(pending):
             add_capture(document, pending[position], joined)
             position += 1
         offset += durations[index - 1]
     document.add_heading("5. Transcrição limpa", 1)
     for index, clean_path in enumerate(clean_paths, start=1):
-        document.add_heading(f"Gravação {index}: {inputs[index - 1].name}", 2)
+        document.add_heading(clean_text(f"Gravação {index}: {inputs[index - 1].name}"), 2)
         document.add_paragraph("Texto revisado automaticamente; confira a fidelidade com o áudio e a transcrição original.")
         for line in clean_path.read_text(encoding="utf-8").splitlines():
-            document.add_paragraph(shift_stamps(line, sum(durations[:index - 1]) if joined else 0))
+            document.add_paragraph(clean_text(shift_stamps(line, sum(durations[:index - 1]) if joined else 0)))
     footer = section.footer.paragraphs[0]
     footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
     add_field(footer, " PAGE ")
@@ -295,5 +306,6 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as error:
-        emit("error", message=str(error) if isinstance(error, ValueError) else "Não foi possível extrair capturas ou montar o DOCX. Confira os arquivos e o espaço disponível.")
+        code, message = safe_worker_error(error, "report")
+        emit("error", code=code, message=message)
         raise SystemExit(1)

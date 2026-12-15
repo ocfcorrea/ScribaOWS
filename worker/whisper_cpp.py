@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import wave
@@ -28,6 +29,10 @@ def _audio_to_wav(source: Path, destination: Path) -> float:
         if not audio_streams:
             raise ValueError("O arquivo selecionado não contém uma faixa de áudio.")
         duration = float(container.duration or 0) / av.time_base
+        if duration > 0:
+            required = int(duration * 16000 * 2 * 1.25) + 64 * 1024 * 1024
+            if shutil.disk_usage(destination.parent).free < required:
+                raise OSError("Espaço insuficiente para preparar o áudio temporário.")
         resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
         with wave.open(str(destination), "wb") as wav_file:
             wav_file.setnchannels(1)
@@ -41,6 +46,26 @@ def _audio_to_wav(source: Path, destination: Path) -> float:
     return duration
 
 
+def build_cli_command(
+    executable: Path,
+    model_path: Path,
+    wav_path: Path,
+    output_base: Path,
+    language: str | None,
+    force_cpu: bool,
+    threads: int | None = None,
+) -> list[str]:
+    command = [
+        str(executable), "-m", str(model_path), "-f", str(wav_path),
+        "-of", str(output_base), "-oj", "-pp", "-bs", "5",
+        "-l", language or "auto",
+        "-t", str(max(1, min(8, threads or os.cpu_count() or 2))),
+    ]
+    if force_cpu:
+        command.append("-ng")
+    return command
+
+
 def _run_cli(
     executable: Path,
     model_path: Path,
@@ -52,15 +77,7 @@ def _run_cli(
     file_count: int,
     duration: float,
 ) -> tuple[int, str | None]:
-    command = [
-        str(executable), "-m", str(model_path), "-f", str(wav_path),
-        "-of", str(output_base), "-oj", "-pp", "-bs", "5",
-        "-t", str(max(1, min(8, os.cpu_count() or 2))),
-    ]
-    if language:
-        command.extend(["-l", language])
-    if force_cpu:
-        command.append("-ng")
+    command = build_cli_command(executable, model_path, wav_path, output_base, language, force_cpu)
 
     process = subprocess.Popen(
         command,
@@ -117,6 +134,7 @@ def transcribe_with_whisper_cpp(
         raise FileNotFoundError("O mecanismo Vulkan ou o modelo local não foi encontrado.")
 
     completed: list[Path] = []
+    base_temp_root = temp_root
     for index, input_path in enumerate(inputs, start=1):
         created = datetime.now().strftime("%Y%m%d_%H%M%S")
         destination = output_dir / f"{safe_stem(input_path)}_{created}_{uuid4().hex[:6]}_transcricao.txt"
@@ -126,12 +144,12 @@ def transcribe_with_whisper_cpp(
 
         emit("status", message="Preparando o áudio local para transcrição.", device="cpu" if force_cpu else "unknown")
         try:
-            if temp_root is not None:
-                temp_root.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix="audio-", dir=str(temp_root) if temp_root else None) as temporary_dir:
-                temp_root = Path(temporary_dir)
-                wav_path = temp_root / "audio.wav"
-                output_base = temp_root / "resultado"
+            if base_temp_root is not None:
+                base_temp_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix="audio-", dir=str(base_temp_root) if base_temp_root else None) as temporary_dir:
+                work_dir = Path(temporary_dir)
+                wav_path = work_dir / "audio.wav"
+                output_base = work_dir / "resultado"
                 duration = _audio_to_wav(input_path, wav_path)
                 emit(
                     "file-start",
