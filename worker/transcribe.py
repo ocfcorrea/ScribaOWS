@@ -51,6 +51,19 @@ def check_installation(probe_cuda: bool = True) -> dict[str, Any]:
     result: dict[str, Any] = {"transcriptionReady": False, "cudaAvailable": False}
     try:
         import faster_whisper  # noqa: F401
+        # Importar os pacotes não basta: exercita a API usada no processamento.
+        import io
+        import wave
+        from worker.audio import decode_audio
+        from faster_whisper.vad import get_speech_timestamps
+        with io.BytesIO() as synthetic:
+            with wave.open(synthetic, "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                wav.writeframes(b"\0\0" * 16000)
+            synthetic.seek(0)
+            get_speech_timestamps(decode_audio(synthetic))
         result["transcriptionReady"] = True
         if probe_cuda:
             try:
@@ -58,7 +71,7 @@ def check_installation(probe_cuda: bool = True) -> dict[str, Any]:
             except Exception:
                 result["cudaAvailable"] = False
     except Exception as error:
-        result["failureReason"] = "import-failed"
+        result["failureReason"] = "speech-probe-failed"
         result["failureType"] = type(error).__name__
     return result
 
@@ -115,8 +128,12 @@ def transcribe_one(
     subtitle_temporary: list[tuple[Path, Path]] = []
 
     emit("file-start", index=file_index, count=file_count, duration=duration, device=device)
+    from worker.audio import decode_audio
+    # faster-whisper 1.2.1 passa metadata_errors a av.open, removido no PyAV 19.
+    # A entrada ndarray usa a decodificação compatível sem alterar a biblioteca.
+    audio = decode_audio(input_path)
     segments, info = model.transcribe(
-        str(input_path),
+        audio,
         language=language,
         beam_size=5,
         vad_filter=True,

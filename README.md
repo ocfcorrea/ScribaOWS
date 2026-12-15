@@ -7,7 +7,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-087f8c.svg" alt="Licença MIT"></a>
     <img src="https://img.shields.io/badge/plataforma-Windows%20x64-087f8c.svg" alt="Windows x64">
     <img src="https://img.shields.io/badge/idioma-pt--BR-087f8c.svg" alt="Interface em português do Brasil">
-    <img src="https://img.shields.io/badge/vers%C3%A3o%20do%20c%C3%B3digo-0.1.9-087f8c.svg" alt="Versão do código 0.1.9">
+    <img src="https://img.shields.io/badge/vers%C3%A3o%20do%20c%C3%B3digo-0.1.10-087f8c.svg" alt="Versão do código 0.1.10">
   </p>
   <p>
     <a href="#o-que-o-scribaows-faz">Recursos</a> ·

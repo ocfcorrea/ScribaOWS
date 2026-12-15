@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import wave
+import numpy as np
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,10 +13,12 @@ import av
 from PIL import Image
 
 from worker.transcribe import check_installation, transcribe_one
+from worker.audio import decode_audio
 
 
 class FakeModel:
     def transcribe(self, _source, **_options):
+        assert isinstance(_source, np.ndarray) and _source.dtype == np.float32
         segments = [
             SimpleNamespace(start=0.25, end=1.5, text="Primeira fala sintética."),
             SimpleNamespace(start=1.75, end=2.5, text="Segunda fala sintética."),
@@ -23,6 +27,22 @@ class FakeModel:
 
 
 class SubtitleTest(unittest.TestCase):
+    def test_decoder_resamples_stereo_and_flushes_tail(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            media = Path(directory) / "synthetic.wav"
+            samples = np.full((8000, 2), 8192, dtype=np.int16)
+            with wave.open(str(media), "wb") as wav:
+                wav.setnchannels(2)
+                wav.setsampwidth(2)
+                wav.setframerate(8000)
+                wav.writeframes(samples.tobytes())
+            audio = decode_audio(media)
+            self.assertEqual(audio.shape, (16000,))
+            self.assertEqual(audio.dtype, np.float32)
+            self.assertTrue(np.isfinite(audio).all())
+            self.assertGreater(float(audio.mean()), 0.2)
+            self.assertLess(float(audio.mean()), 0.4)
+
     def test_cpu_probe_does_not_require_nvidia(self) -> None:
         with patch('worker.transcribe.get_cuda_device_count', side_effect=AssertionError('CUDA não deve ser consultado')):
             result = check_installation(probe_cuda=False)
@@ -32,7 +52,20 @@ class SubtitleTest(unittest.TestCase):
     def test_transcription_exports_srt_and_vtt_from_segment_times(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            media = root / "synthetic.mp4"
+            media = root / "synthetic.wav"
+            with wave.open(str(media), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                wav.writeframes(b"\0\0" * 48000)
+            transcript = transcribe_one(FakeModel(), media, root, "pt", 1, 1, "cpu", True)
+            self.assertIn("[00:00:00] Primeira fala sintética.", transcript.read_text(encoding="utf-8"))
+            self.assertIn("00:00:00,250 --> 00:00:01,500", transcript.with_suffix(".srt").read_text(encoding="utf-8"))
+            self.assertIn("00:00:01.750 --> 00:00:02.500", transcript.with_suffix(".vtt").read_text(encoding="utf-8"))
+
+    def test_decoder_rejects_video_without_audio(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            media = Path(directory) / "synthetic.mp4"
             with av.open(str(media), "w") as container:
                 stream = container.add_stream("mpeg4", rate=1)
                 stream.width = 320
@@ -43,10 +76,8 @@ class SubtitleTest(unittest.TestCase):
                         container.mux(packet)
                 for packet in stream.encode():
                     container.mux(packet)
-            transcript = transcribe_one(FakeModel(), media, root, "pt", 1, 1, "cpu", True)
-            self.assertIn("[00:00:00] Primeira fala sintética.", transcript.read_text(encoding="utf-8"))
-            self.assertIn("00:00:00,250 --> 00:00:01,500", transcript.with_suffix(".srt").read_text(encoding="utf-8"))
-            self.assertIn("00:00:01.750 --> 00:00:02.500", transcript.with_suffix(".vtt").read_text(encoding="utf-8"))
+            with self.assertRaisesRegex(ValueError, "não contém uma faixa de áudio"):
+                decode_audio(media)
 
 
 if __name__ == "__main__":
