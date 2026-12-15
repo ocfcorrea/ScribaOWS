@@ -8,6 +8,12 @@ Esse fluxo também funciona na versão AppX da Microsoft Store: ela abre o naveg
 
 ## Limites e privacidade
 
+### Falha conhecida da versão 0.1.9
+
+`ERR_TRANSCRIBE` logo após carregar o modelo pode resultar da incompatibilidade entre faster-whisper 1.2.1 e PyAV 19: o decodificador anterior chama `av.open` com o parâmetro removido `metadata_errors`. A versão 0.1.10 usa decodificação compatível antes de passar o áudio ao modelo. Atualize o aplicativo; não é necessário apagar os modelos baixados. A indicação de CPU, mesmo com uma GPU identificada, não comprova a causa dessa falha: ela também foi reproduzida em CPU com áudio sintético.
+
+## Cuidados ao compartilhar relatos
+
 - Se o GitHub, o repositório ou o formulário estiver indisponível, o texto continua na área de transferência para envio posterior.
 - A sanitização pode não reconhecer todo dado inesperado em uma mensagem de erro. A revisão manual é obrigatória antes do envio.
 - O formulário de Issue só estará disponível depois que o responsável publicar o modelo `.github/ISSUE_TEMPLATE/bug_report.yml` no repositório.
