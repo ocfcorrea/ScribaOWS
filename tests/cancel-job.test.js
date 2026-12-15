@@ -11,7 +11,11 @@ test('abre a pasta somente após um processamento concluído', async () => {
   fs.mkdirSync(buildRoot, { recursive: true });
   const testRoot = fs.mkdtempSync(path.join(buildRoot, 'cancel-test-'));
   const mediaPath = path.join(testRoot, 'synthetic.mp4');
+  const pythonStubPath = path.join(testRoot, 'python.exe');
   fs.writeFileSync(mediaPath, 'synthetic fixture');
+  fs.writeFileSync(pythonStubPath, 'synthetic worker fixture');
+  const originalPythonPath = process.env.TRANSCRICAO_PYTHON;
+  process.env.TRANSCRICAO_PYTHON = pythonStubPath;
   const outputDir = path.join(testRoot, 'output');
   fs.mkdirSync(outputDir);
 
@@ -88,6 +92,8 @@ test('abre a pasta somente após um processamento concluído', async () => {
     assert.deepEqual(openedDirectories, [outputDir]);
   } finally {
     Module._load = originalLoad;
+    if (originalPythonPath === undefined) delete process.env.TRANSCRICAO_PYTHON;
+    else process.env.TRANSCRICAO_PYTHON = originalPythonPath;
     assert.equal(path.dirname(testRoot), buildRoot);
     fs.rmSync(testRoot, { recursive: true, force: true });
   }
