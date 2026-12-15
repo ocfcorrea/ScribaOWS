@@ -4,6 +4,7 @@ Notas do cofre Obsidian para o projeto **ScribaOWS**.
 
 ## Produto
 
+- [[10 - Produto/Guia do usuário|Guia do usuário]]
 - [[10 - Produto/Requisitos iniciais|Requisitos iniciais]]
 
 ## Arquitetura e segurança
