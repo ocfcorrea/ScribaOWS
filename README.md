@@ -6,7 +6,7 @@ Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhe
 
 Ao atualizar uma instalação anterior de **Transcrição Local**, o ScribaOWS continua usando a pasta de dados antiga, se ela existir, para manter modelos baixados e a configuração protegida da API. Em instalações novas, os dados ficam em `%APPDATA%\ScribaOWS`.
 
-> **Estado:** protótipo funcional com instalador Windows e pacote AppX para teste local. Nenhuma versão foi publicada no GitHub nem na Microsoft Store.
+> **Estado:** protótipo funcional. O repositório é público; ainda não há release pública do instalador no GitHub nem publicação na Microsoft Store.
 
 ## O que o aplicativo gera
 
@@ -77,7 +77,7 @@ No modo **Completo**, com **Revisar a transcrição** marcado, o processo pausa 
 
 **Gemma local:** o aplicativo gerencia um runtime `llama.cpp` portátil e o modelo Gemma 4 E2B Q4. O processamento de texto permanece no computador. O modo automático tenta usar a GPU pelo backend Vulkan quando disponível e pode usar CPU/RAM; a velocidade varia conforme o hardware.
 
-**API remota:** há configurações para OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API e um endpoint HTTPS compatível. Informe um ID de modelo habilitado na sua conta. O aplicativo pede confirmação **a cada processamento remoto** antes de enviar trechos da transcrição e instruções de revisão/resumo. No modo Completo, o texto OCR dos slides só é enviado se a pessoa marcar a opção específica; ao mudar para API remota, ela fica desligada por padrão. Áudio, vídeo, capturas, nomes e caminhos dos arquivos permanecem locais. Preços, cotas e retenção de texto dependem do provedor escolhido; uma assinatura ChatGPT não fornece créditos da API OpenAI.
+**API remota:** há configurações para OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API e um endpoint HTTPS compatível. Informe um ID de modelo habilitado na sua conta. O aplicativo pede confirmação **a cada processamento remoto** antes de enviar trechos da transcrição e instruções de revisão/resumo. No modo Completo, o texto OCR dos slides só é enviado se a pessoa marcar a opção específica; ao mudar para API remota, ela fica desligada por padrão. Áudio, vídeo, capturas e nomes/caminhos dos arquivos permanecem locais; o texto enviado pode conter nomes de pessoas e outros dados pessoais mencionados na gravação ou nos slides. Revise o conteúdo antes de confirmar. Preços, cotas e retenção de texto dependem do provedor escolhido; uma assinatura ChatGPT não fornece créditos da API OpenAI.
 
 No OpenCode, clique em **Carregar modelos OpenCode** para consultar o catálogo público e preencher o ID e o formato da API ao escolher um modelo. Essa consulta só ocorre após o clique e não envia a chave nem gravações. Os [modelos gratuitos de chat não funcionam em aplicativos externos](https://opencode.ai/docs/console/api/inference/) e aparecem desabilitados; a lista mostra apenas famílias de API compatíveis com esta versão.
 
@@ -107,7 +107,7 @@ As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usan
 
 ## Desenvolvimento e documentação
 
-O código combina Electron/Node.js na interface e orquestração, `faster-whisper` com CUDA NVIDIA e `whisper.cpp` com Vulkan/CPU para fala, PyAV/Pillow para capturas e `python-docx` para o Word. Há testes com vídeos **sintéticos**, sem gravações pessoais:
+O código combina Electron/Node.js na interface e orquestração, `faster-whisper` com sondagem CUDA NVIDIA e `whisper.cpp` com Vulkan/CPU para fala, PyAV/Pillow para capturas e `python-docx` para o Word. A sondagem CUDA não depende de `nvidia-smi` estar no PATH. AMD e Intel podem usar Vulkan quando o driver e o componente estiverem disponíveis; caso contrário, o processamento segue pela CPU. A VRAM Vulkan ainda não é medida para recomendar modelos. Há testes com vídeos **sintéticos**, sem gravações pessoais:
 
 ```powershell
 node --test tests/*.test.js
@@ -115,6 +115,10 @@ node --test tests/*.test.js
 node --check main.js
 node --check src\renderer\renderer.js
 ```
+
+O CI roda em Windows, verifica sintaxe, executa testes e audita dependências npm/Python. O Dependabot acompanha atualizações semanais. Consulte [SECURITY.md](SECURITY.md) para reportar vulnerabilidades em privado quando esse recurso estiver habilitado no GitHub.
+
+Depois de gerar os instaladores, é possível criar SBOMs CycloneDX e hashes SHA-256 locais com `powershell -ExecutionPolicy Bypass -File .\scripts\generate-sbom.ps1`. O script requer `pip-audit` no ambiente Python e grava os arquivos apenas em `.build\sbom`.
 
 As decisões técnicas, o modelo de segurança e o histórico estão no [índice das notas Obsidian](<docs/00 - Início/Índice do projeto.md>). Ao contribuir, não inclua gravações, resultados reais ou credenciais nos commits.
 

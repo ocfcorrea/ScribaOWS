@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      electron-tooling:
+        patterns:
+          - electron
+          - electron-builder
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python-runtime:
+        patterns:
+          - faster-whisper
+          - av
+          - Pillow
+          - rapidocr
+          - onnxruntime
+          - python-docx
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

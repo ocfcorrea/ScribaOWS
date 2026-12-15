@@ -6,14 +6,14 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 
 ## Protótipo atual
 
-- Janela Electron com protocolo local `app://ui` e lista permitida de quatro recursos estáticos.
+- Janela Electron com protocolo local `app://ui` e lista permitida de cinco recursos estáticos (a imagem de apoio Pix é disponibilizada apenas fora do pacote Microsoft Store).
 - Renderer sem acesso direto ao Node; `contextIsolation`, sandbox e Node integration desligada.
 - Preload expõe apenas operações IPC específicas.
 - Processo principal abre seletores nativos, valida a origem IPC e mantém caminhos de mídia/saída em memória.
 - Renderer não possui conexão de rede; a CSP bloqueia conexões e conteúdo remoto.
 - Motor local faster-whisper, modo de transcrição e TXT com timestamps estão implementados. O uso exige instalar o ambiente pelo script local.
 - Modelos baixam apenas após confirmação e ficam em diretório de dados do aplicativo; não se enviam mídias.
-- Transcrição limpa e resumo/pautas rodam com Gemma local ou API remota configurada; consentimento obrigatório por job remoto. Capturas e DOCX completo estão integrados, sem OCR ou análise semântica das imagens.
+- Transcrição limpa e resumo/pautas rodam com Gemma local ou API remota configurada; consentimento obrigatório por job remoto. Capturas e DOCX completo usam PyAV/Pillow e RapidOCR local para extrair texto das imagens; OCR pode errar e não compreende diagramas.
 
 ## Pipeline atual de transcrição
 
@@ -66,7 +66,11 @@ O nome apresentado ao usuário é **ScribaOWS**. Instalações novas usam `%APPD
 
 ## Observação
 
-Transcrição limpa, resumo e API remota ainda precisam de validação funcional com um modelo/conta configurados. Capturas e DOCX completo estão conectados: um worker PyAV/Pillow amostra pontos do vídeo, usa RapidOCR local nos JPEG e monta o DOCX com python-docx. O sumário usa um campo nativo do Word e deve ser atualizado ao abrir. O OCR extrai texto de imagens capturadas, mas não compreende diagramas; mudanças entre pontos de amostragem podem ser perdidas. Testes sintéticos verificam OCR, imagens intercaladas, campos Word e timestamps consolidados.
+Transcrição limpa, resumo e API remota ainda precisam de validação funcional com um modelo/conta configurados. Capturas e DOCX completo estão conectados: um worker PyAV/Pillow amostra pontos do vídeo, usa RapidOCR local nos JPEG e monta o DOCX com python-docx. O sumário usa um campo nativo do Word e deve ser atualizado ao abrir. O OCR extrai texto de imagens capturadas, mas não compreende diagramas; mudanças entre pontos de amostragem podem ser perdidas. Testes sintéticos verificam OCR, imagens intercaladas, campos Word, timestamps consolidados e sanitização XML. O CI executa verificações em Windows e auditoria de dependências.
+
+## Hardware e limites medidos
+
+O worker de fala sonda CUDA via CTranslate2 sem depender de `nvidia-smi` para decidir se tenta NVIDIA. O modo Vulkan incluído pode usar dispositivos AMD/Intel compatíveis com o driver instalado e recorre à CPU se não funcionar. A VRAM Vulkan não é medida nesta versão; recomendações para esses dispositivos usam RAM disponível, sem presumir capacidade da placa. Consulte `SECURITY.md` para reporte de vulnerabilidades e o checklist de distribuição para as validações de Windows/Store ainda manuais.
 
 ## Presets remotos de IA (atualização 2026-12-13)
 

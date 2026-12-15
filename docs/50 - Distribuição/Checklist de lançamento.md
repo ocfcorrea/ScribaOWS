@@ -8,6 +8,7 @@ Este checklist registra as verificações para distribuir o instalador EXE ou su
 - [ ] Conferir atalhos, desinstalação, espaço em disco, download interrompido e nomes/caminhos com caracteres especiais.
 - [ ] Revisar fluxos de privacidade: processamento local sem telemetria; confirmação remota depois da revisão; OCR remoto só quando marcado.
 - [ ] Resolver as obrigações de licença dos binários realmente empacotados, especialmente FFmpeg no wheel PyAV; incluir avisos e textos de licenças aplicáveis.
+- [ ] Gerar SBOM e hashes SHA-256 do candidato local e conferir todos os componentes nativos/modelos incluídos antes de distribuição.
 - [ ] Gerar candidato de instalador, verificar hash e executar análise antivírus de distribuição.
 - [x] **Microsoft Store:** conferir no Partner Center a identidade e o editor configurados e substituir os ícones AppX genéricos pelos do ScribaOWS.
 - [ ] **Microsoft Store:** executar o Windows App Certification Kit no pacote atualizado e conferir o ícone após a instalação.
