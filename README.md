@@ -1,34 +1,77 @@
-# ScribaOWS
+<div align="center">
+  <img src="assets/robo-completo.png" alt="Mascote do ScribaOWS: um robô escriba" width="180">
+  <h1>ScribaOWS</h1>
+  <p><strong>De gravações a materiais de estudo, com fala, contexto visual e timestamps.</strong></p>
+  <p>
+    <a href="https://github.com/ocfcorrea/ScribaOWS/actions/workflows/ci.yml"><img src="https://github.com/ocfcorrea/ScribaOWS/actions/workflows/ci.yml/badge.svg?branch=main" alt="Validação contínua"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-087f8c.svg" alt="Licença MIT"></a>
+    <img src="https://img.shields.io/badge/plataforma-Windows%20x64-087f8c.svg" alt="Windows x64">
+    <img src="https://img.shields.io/badge/idioma-pt--BR-087f8c.svg" alt="Interface em português do Brasil">
+    <img src="https://img.shields.io/badge/vers%C3%A3o%20do%20c%C3%B3digo-0.1.9-087f8c.svg" alt="Versão do código 0.1.9">
+  </p>
+  <p>
+    <a href="#o-que-o-scribaows-faz">Recursos</a> ·
+    <a href="#privacidade-e-ia">Privacidade</a> ·
+    <a href="#comece-a-usar">Começar</a> ·
+    <a href="#documenta%C3%A7%C3%A3o">Documentação</a> ·
+    <a href="https://github.com/ocfcorrea/ScribaOWS/issues">Problemas e sugestões</a>
+  </p>
+</div>
 
-**Transforme gravações de aulas e reuniões em texto, pautas e documentos Word com capturas sincronizadas.**
+---
 
-Aplicativo desktop para Windows que lê arquivos diretamente do disco. O reconhecimento de fala roda no computador; para revisar e resumir o texto, você escolhe entre o Gemma local e uma API remota. Os arquivos de áudio e vídeo não são importados para uma página web nem enviados a um servidor do projeto.
+## Transforme gravações em conhecimento consultável
 
-Ao atualizar uma instalação anterior de **Transcrição Local**, o ScribaOWS continua usando a pasta de dados antiga, se ela existir, para manter modelos baixados e a configuração protegida da API. Em instalações novas, os dados ficam em `%APPDATA%\ScribaOWS`.
+O **ScribaOWS** é um aplicativo desktop para Windows que transforma gravações de aulas e reuniões em transcrições com timestamps, textos revisados, resumos, pautas, capturas de tela e documentos Word.
 
-> **Estado:** protótipo funcional. O repositório é público; ainda não há release pública do instalador no GitHub nem publicação na Microsoft Store.
+Escolha o resultado de que precisa. O reconhecimento de fala e a leitura de slides são feitos localmente. Para limpar ou resumir texto, o aplicativo pode usar um modelo local ou, se você optar e confirmar, uma API de IA remota.
 
-## O que o aplicativo gera
+> **Privacidade por padrão:** áudio e vídeo permanecem no computador. O ScribaOWS não envia gravações para o projeto nem as carrega em uma página web.
 
-| Modo | Arquivos gerados | Recursos necessários |
+## O que o ScribaOWS faz
+
+| Escolha | O que você recebe | IA de texto / internet |
 | --- | --- | --- |
-| **Transcrição** | TXT por gravação, com timestamps `[HH:MM:SS]`; SRT/VTT opcionais | Whisper local; sem chave de API |
-| **Transcrição limpa** | TXT original e TXT revisado para leitura | Whisper local e Gemma local **ou** API remota |
-| **Resumo e pautas** | TXT original e Markdown com resumo, tópicos, perguntas e encaminhamentos | Whisper local e Gemma local **ou** API remota |
-| **Capturas da apresentação** | Imagens JPEG, texto OCR em Markdown e manifesto JSON com timestamps | Arquivo de vídeo e bibliotecas locais; sem Whisper ou chave de API |
-| **Completo** | TXT original, TXT limpo, resumo Markdown, JPEG, OCR Markdown, JSON e DOCX; SRT/VTT opcionais | Whisper local, bibliotecas visuais e Gemma local **ou** API remota |
+| **Transcrição** | TXT com timestamps; legendas SRT e VTT opcionais | Não precisa de IA de texto nem de chave. O reconhecimento de fala local usa modelos baixados no computador. |
+| **Transcrição limpa** | Transcrição original e uma cópia revisada para facilitar a leitura | Precisa do Gemma local ou de uma API remota. |
+| **Resumo e pautas** | Transcrição original e um Markdown com resumo, tópicos, perguntas e encaminhamentos | Precisa do Gemma local ou de uma API remota. |
+| **Capturas da apresentação** | Imagens de quadros relevantes, timestamps, manifesto e texto reconhecido por OCR | Não precisa de serviço de IA remoto; o OCR é local. Requer um arquivo de vídeo. |
+| **Completo** | Transcrição, versão limpa, resumo, capturas e documento DOCX com sumário do Word | Precisa do Gemma local ou de uma API remota para limpeza e resumo. |
 
-No modo **Completo**, o DOCX reúne a ata textual, a transcrição intercalada com as capturas e o texto OCR da tela, uma versão limpa e um **sumário nativo do Word**. Se a revisão opcional foi usada, a transcrição intercalada contém o texto corrigido, e o TXT original continua separado. É possível processar várias gravações em sequência e somar seus horários no DOCX. O OCR é local e funciona na CPU; o texto lido pode conter erros e deve ser conferido na imagem.
+O documento completo organiza a ata, intercala a transcrição com capturas da apresentação e inclui texto reconhecido nas telas. O sumário é um campo nativo do Word, atualizável para refletir a paginação do computador em que o documento for aberto.
 
-## Comece pelo código-fonte
+### Feito para computadores diferentes
 
-### Requisitos
+- **Sem GPU dedicada:** o processamento pode usar a CPU; modelos maiores podem levar mais tempo e exigir mais memória.
+- **NVIDIA:** o modo automático usa CUDA quando os componentes necessários estão disponíveis.
+- **NVIDIA, AMD e Intel compatíveis:** Vulkan pode acelerar o processamento quando o driver e o dispositivo oferecem suporte.
+- **Fallback:** se o modo automático não conseguir concluir pela GPU, o ScribaOWS tenta continuar pela CPU.
 
-- Windows x64 com PowerShell, Node.js **24+**, npm e Python **3.12+** disponíveis no `PATH` para executar pelo código-fonte. O instalador inclui esses componentes e não exige instalações separadas.
-- Espaço para dependências e modelos. O Gemma local é opcional e ocupa aproximadamente **3,35 GB**, além do runtime.
-- Internet na instalação inicial e nos downloads de modelos. Uma API remota também exige internet durante o processamento.
+A presença de uma GPU não garante aceleração. O aplicativo informa o dispositivo observado durante o processamento. A compatibilidade real depende do hardware, dos drivers e da memória disponível.
 
-Abra o **PowerShell na pasta do projeto** e execute:
+## Privacidade e escolha de IA
+
+### Processamento local
+
+O ScribaOWS lê os arquivos diretamente do disco e grava os resultados na pasta escolhida. Modelos são baixados apenas após confirmação e permanecem nos dados locais do aplicativo. Não é necessário instalar Ollama: o Gemma local é gerenciado pelo próprio ScribaOWS.
+
+### API remota opcional
+
+Para revisão e resumo, você pode configurar OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq, OpenCode ou outro endpoint HTTPS compatível. Antes de cada processamento remoto, o aplicativo pede confirmação e informa que **trechos de texto da transcrição** serão enviados ao provedor. No modo Completo, o texto OCR dos slides só é enviado se você habilitar essa opção.
+
+Áudio, vídeo, imagens e caminhos locais não são enviados pela integração remota. O texto da gravação ainda pode conter nomes ou outros dados pessoais; revise-o antes de autorizar. O provedor pode cobrar pelo uso e aplicar suas próprias regras de retenção. Uma assinatura ChatGPT não inclui créditos da API OpenAI.
+
+As chaves são protegidas pelo cofre do sistema operacional via `safeStorage`/DPAPI no Windows. O aplicativo não usa um arquivo `.env` como cofre de credenciais e não envia telemetria de uso.
+
+## Comece a usar
+
+### Aplicativo instalado
+
+Uma instalação empacotada não exige que Node.js ou Python estejam instalados no computador. **Ainda não há uma release pública do instalador neste repositório**; até que uma release oficial seja publicada, os instaladores de desenvolvimento não devem ser tratados como downloads finais.
+
+### Executar a partir do código-fonte
+
+Requisitos para desenvolvimento: Windows x64, PowerShell, Node.js 24 ou superior, Python 3.12 ou superior e internet para instalar dependências e baixar modelos.
 
 ```powershell
 npm ci
@@ -36,94 +79,56 @@ npm ci
 npm start
 ```
 
-O script cria `.venv` e instala as bibliotecas Python fixadas em [`requirements.txt`](requirements.txt). Para habilitar as bibliotecas NVIDIA opcionais de CUDA/cuDNN, execute também:
+Para preparar as dependências opcionais de CUDA/cuDNN NVIDIA no ambiente de desenvolvimento:
 
 ```powershell
 .\scripts\setup-local.ps1 -EnableNvidia
 ```
 
-O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao iniciar um resultado que usa **Gemma local**, ele confere o runtime e o modelo e pede autorização antes de baixar o que faltar. Não é necessário instalar Ollama. Se usar uma API remota, o Gemma não precisa ser baixado.
+O Gemma e os modelos de fala são opcionais e baixados sob confirmação. Os comandos para gerar instaladores, dependências de compilação, assinatura e preparação para a Microsoft Store estão no [guia de distribuição](<docs/50 - Distribuição/Instalador Windows.md>).
 
-### Instalador Windows
+## Documentação
 
-Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar o instalador Windows. O build também compila e inclui o Whisper.cpp com Vulkan e CPU; quem instala não precisa de Node.js, Python, CMake ou SDKs de desenvolvimento. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
-
-No modo Automático, o mecanismo tenta NVIDIA CUDA quando pronta; sem ela, usa Vulkan em GPUs NVIDIA, AMD ou Intel compatíveis. Se o driver ou GPU não permitir aceleração, a transcrição continua pela CPU, que pode ser mais lenta. A seleção explícita **Placa NVIDIA** exige CUDA; **Somente processador** força CPU. Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
-
-### Pacote para a Microsoft Store
-
-Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. Os três valores de identidade informados pelo responsável — `Name`, `Publisher` e `PublisherDisplayName` — já estão configurados no build. O AppX gerado ainda é um **candidato de teste sem assinatura**. A Microsoft assina gratuitamente o pacote MSIX/AppX aprovado na Store; o instalador EXE distribuído fora dela continua exigindo assinatura própria. Consulte o [guia da Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) para as etapas e pendências de publicação.
-
-### Apoio opcional
-
-Após concluir um processamento, o aplicativo oferece abrir a pasta dos resultados. No instalador EXE, também pode exibir um QR Pix de apoio se o responsável colocar uma imagem bancária em `assets/donate-pix.jpg` antes do build; esse arquivo é ignorado pelo Git. O pacote AppX não inclui convite de doação nem QR Pix; a integração exigiria uma API de pagamento aceita pela Microsoft Store. Veja o [guia de apoio](<docs/50 - Distribuição/Apoio ao projeto.md>) para configuração e limites.
-
-### Relatar um erro
-
-Quando o processamento falha, a pessoa pode preparar um relato técnico e abrir o formulário de Issues do GitHub no navegador. O ScribaOWS não envia nada automaticamente: o usuário revisa o texto, cola no formulário e decide se envia. O relatório omite mídia, transcrições, nomes e caminhos locais. Isso funciona também na versão da Microsoft Store; exige internet e uma conta GitHub para publicar a Issue. Consulte o [guia de relatos](<docs/50 - Distribuição/Relatos de erro.md>).
-
-### Fluxo na interface
-
-1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo. Se não alterar o destino, o aplicativo cria `ScribaOWS` dentro da pasta Documentos do Windows e salva os resultados ali. Você também pode escolher outra pasta, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.
-2. **Resultado:** escolha um dos cinco modos da tabela acima.
-3. **Recursos:** defina idioma, qualidade da transcrição, processamento por GPU ou CPU e IA local ou remota. Os nomes das opções de fala mostram o efeito esperado em velocidade, memória e qualidade. Clique em `?` ao lado de cada opção para uma explicação curta. **Automático** recomenda o modelo de fala conforme RAM e, se disponível, VRAM; é possível escolher outro manualmente. O diagnóstico mostra espaço livre no destino e na pasta de modelos. As estimativas de download e memória são aproximadas. No modo Completo, a revisão da transcrição já vem marcada para você conferir nomes e palavras antes de gerar o DOCX. Marque **Criar legendas para o vídeo** se precisar de SRT e VTT. A opção de linha do tempo consolidada vale para o DOCX completo.
-4. **Revisar e iniciar:** confira os componentes necessários. A tela mostra uma linha de progresso com cores e limites por etapa, uma estimativa calculada a partir do avanço da etapa atual e o dispositivo usado quando ele pode ser identificado. Os limites percentuais representam partes planejadas do fluxo; a duração real depende do arquivo e do computador. Use **Interromper processo** para cancelar; arquivos já concluídos podem permanecer na pasta de saída. Ao concluir, uma janela oferece **Abrir pasta dos resultados** ou **Fechar**. No EXE, ela também pode mostrar um QR Pix opcional se o responsável configurar uma imagem local antes do build; o AppX da Store não inclui esse QR.
-
-No modo **Completo**, com **Revisar a transcrição** marcado, o processo pausa depois do reconhecimento. A interface mostra até 60 segmentos por página, permitindo corrigir somente o texto; os timestamps ficam fixos. A gravação não é carregada na interface. O TXT original permanece intacto; se houver correções, uma cópia `_corrigida.txt` alimenta o DOCX. Quando SRT/VTT estiverem habilitados, também serão criadas versões corrigidas das legendas. No modo remoto, a confirmação de envio aparece **depois** da revisão.
-
-Áudio e vídeo aceitos pelo seletor: `mp4`, `m4v`, `mov`, `mkv`, `avi`, `webm`, `mp3`, `wav`, `m4a`, `aac`, `flac`, `ogg`, `opus` e `wma`. A leitura efetiva depende dos codecs presentes no arquivo.
-
-## Escolha da IA para texto
-
-**Gemma local:** o aplicativo gerencia um runtime `llama.cpp` portátil e o modelo Gemma 4 E2B Q4. O processamento de texto permanece no computador. O modo automático tenta usar a GPU pelo backend Vulkan quando disponível e pode usar CPU/RAM; a velocidade varia conforme o hardware.
-
-**API remota:** há configurações para OpenAI, Anthropic/Claude, Google Gemini, DeepSeek, OpenRouter, Groq, OpenCode Console API e um endpoint HTTPS compatível. Informe um ID de modelo habilitado na sua conta. O aplicativo pede confirmação **a cada processamento remoto** antes de enviar trechos da transcrição e instruções de revisão/resumo. No modo Completo, o texto OCR dos slides só é enviado se a pessoa marcar a opção específica; ao mudar para API remota, ela fica desligada por padrão. Áudio, vídeo, capturas e nomes/caminhos dos arquivos permanecem locais; o texto enviado pode conter nomes de pessoas e outros dados pessoais mencionados na gravação ou nos slides. Revise o conteúdo antes de confirmar. Preços, cotas e retenção de texto dependem do provedor escolhido; uma assinatura ChatGPT não fornece créditos da API OpenAI.
-
-No OpenCode, clique em **Carregar modelos OpenCode** para consultar o catálogo público e preencher o ID e o formato da API ao escolher um modelo. Essa consulta só ocorre após o clique e não envia a chave nem gravações. Os [modelos gratuitos de chat não funcionam em aplicativos externos](https://opencode.ai/docs/console/api/inference/) e aparecem desabilitados; a lista mostra apenas famílias de API compatíveis com esta versão.
-
-As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usando DPAPI no Windows. O valor não volta para a interface após ser salvo. O projeto não usa `.env` como cofre de chaves.
-
-## Privacidade e limites
-
-- Gravações permanecem onde estão; resultados vão para `Documentos/ScribaOWS` ou para a pasta escolhida. Modelos e runtime ficam nos dados locais do aplicativo; `.venv`, pesos, saídas e segredos são ignorados pelo Git.
-- Ao preparar um repositório público, escolha uma pasta de saída fora do projeto e confira `git status` antes de publicar. Não adicione gravações, transcrições reais, capturas ou chaves ao Git.
-- As únicas conexões previstas são downloads confirmados, a consulta de catálogo iniciada por clique e chamadas a uma API remota escolhida e autorizada para a tarefa. Não há fallback automático para a nuvem.
-- **Capturas identificam mudanças visuais e fazem OCR local**, mas não entendem diagramas ou imagens sem texto. O vídeo é amostrado em até cerca de 120 pontos por gravação; mudanças entre dois pontos podem não gerar imagem. O texto OCR aparece no Markdown, manifesto e DOCX. Quando incluído na análise, até 20 mil caracteres por gravação são usados para limitar custo e tempo; o texto completo continua nas saídas locais.
-- Resumos e transcrições limpas são saídas automáticas e podem conter erros ou omissões. Confira trechos importantes com a gravação original. No modo Completo, o resumo pode combinar transcrição e texto OCR, distinguindo fala de tela. A limpeza usa apenas o áudio transcrito.
-- Os testes automatizados usam mídia sintética. A precisão em gravações reais e a disponibilidade de modelos em contas remotas precisam ser verificadas no ambiente de uso.
-- O DOCX contém um campo de sumário do Word. Ao abrir o documento, atualize o sumário para que os números de página reflitam a paginação do seu computador.
-- A API remota pode cobrar pelo uso. A configuração salva não garante que a chave tenha saldo ou acesso ao modelo selecionado.
-
-## Solução de problemas
-
-| Situação | O que verificar |
+| Guia | Conteúdo |
 | --- | --- |
-| O mecanismo de fala não inicia no aplicativo instalado | Escolha **Automático** ou **Somente processador**. O instalador já inclui o mecanismo; se ele não carregar, reinicie ou reinstale o ScribaOWS e informe o código exibido na tela. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1`. |
-| Capturas ou DOCX estão bloqueados | No aplicativo instalado, reinicie ou reinstale o ScribaOWS. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1` e reinicie. |
-| CUDA não aparece | Execute `.\scripts\setup-local.ps1 -EnableNvidia` e confira o driver NVIDIA. Você pode escolher CPU ou Automático. |
-| O computador não tem GPU dedicada | Selecione Automático ou Somente processador. A transcrição continua pela CPU; modelos maiores exigem mais memória e podem demorar bastante. |
-| Não consigo salvar a API do OpenCode | Escolha um modelo em **Carregar modelos OpenCode** ou informe seu ID manualmente; depois preencha a chave. O ID é um campo obrigatório separado da chave. |
-| O DOCX mostra um aviso no lugar das páginas do sumário | Abra no Word e use **Atualizar Campo** no sumário. |
+| [Guia do usuário](<docs/10 - Produto/Guia do usuário.md>) | Instalação, fluxo passo a passo, modos de saída, IA, privacidade e solução de problemas. |
+| [Visão geral da arquitetura](<docs/20 - Arquitetura/Visão inicial.md>) | Componentes, processamento de fala, análise local/remota e geração de DOCX. |
+| [Ameaças e proteções](<docs/30 - Segurança/Ameaças e proteções.md>) | Fronteiras de confiança, riscos e controles de segurança. |
+| [Relatar um erro](<docs/50 - Distribuição/Relatos de erro.md>) | Relato técnico revisado pela pessoa usuária, sem envio automático de mídia. |
+| [Gerar instalador Windows](<docs/50 - Distribuição/Instalador Windows.md>) | Build, requisitos, CUDA opcional, validação e assinatura. |
+| [Microsoft Store](<docs/50 - Distribuição/Microsoft Store.md>) | AppX, identidade do pacote e etapas manuais de submissão. |
+| [Inventário de licenças](<docs/50 - Distribuição/Inventário de licenças.md>) | Licenças de dependências, ferramentas, runtimes e modelos. |
+| [Checklist de lançamento](<docs/50 - Distribuição/Checklist de lançamento.md>) | Validações antes de distribuir uma versão. |
+| [Índice completo das notas](<docs/00 - Início/Índice do projeto.md>) | Índice do cofre Obsidian, decisões técnicas e histórico do projeto. |
 
-## Desenvolvimento e documentação
+## Desenvolvimento
 
-O código combina Electron/Node.js na interface e orquestração, `faster-whisper` com sondagem CUDA NVIDIA e `whisper.cpp` com Vulkan/CPU para fala, PyAV/Pillow para capturas e `python-docx` para o Word. A sondagem CUDA não depende de `nvidia-smi` estar no PATH. AMD e Intel podem usar Vulkan quando o driver e o componente estiverem disponíveis; caso contrário, o processamento segue pela CPU. A VRAM Vulkan ainda não é medida para recomendar modelos. Há testes com vídeos **sintéticos**, sem gravações pessoais:
+O projeto usa Electron e Node.js para a aplicação desktop, workers locais para reconhecimento de fala e documentos, e Python para processamento de mídia, OCR e DOCX. Os testes usam mídia sintética; não coloque gravações reais, transcrições, capturas, credenciais ou dados pessoais em exemplos, issues ou commits.
+
+Para executar as verificações locais:
 
 ```powershell
 node --test tests/*.test.js
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 node --check main.js
+node --check preload.js
 node --check src\renderer\renderer.js
 ```
 
-O CI roda em Windows, verifica sintaxe, executa testes e audita dependências npm/Python. O Dependabot acompanha atualizações semanais. Consulte [SECURITY.md](SECURITY.md) para reportar vulnerabilidades em privado quando esse recurso estiver habilitado no GitHub.
+O CI executa validações em Windows e auditoria de dependências. Consulte [`SECURITY.md`](SECURITY.md) para reporte privado de vulnerabilidades, quando o recurso estiver habilitado no GitHub. Para contribuir, veja as [decisões e regras do projeto](<docs/00 - Início/Índice do projeto.md>) e abra uma discussão ou pull request sem anexar dados reais.
 
-Depois de gerar os instaladores, é possível criar SBOMs CycloneDX e hashes SHA-256 locais com `powershell -ExecutionPolicy Bypass -File .\scripts\generate-sbom.ps1`. O script requer `pip-audit` no ambiente Python e grava os arquivos apenas em `.build\sbom`.
+## Limites importantes
 
-As decisões técnicas, o modelo de segurança e o histórico estão no [índice das notas Obsidian](<docs/00 - Início/Índice do projeto.md>). Ao contribuir, não inclua gravações, resultados reais ou credenciais nos commits.
+- Transcrição, OCR e resumos automáticos podem errar. Revise nomes, números e decisões com a gravação original.
+- OCR reconhece texto visível em capturas; não interpreta diagramas nem garante que mudanças entre amostras do vídeo sejam capturadas.
+- A velocidade e os requisitos de memória variam conforme gravação, modelo, CPU, GPU e driver.
+- O código do ScribaOWS está sob MIT; modelos, runtimes, ferramentas nativas e dependências mantêm suas próprias licenças. O inventário de licenças lista itens que precisam de revisão antes da distribuição.
+- O código está em desenvolvimento ativo. Builds locais podem não ter assinatura digital e não equivalem a uma release certificada pela Microsoft Store.
 
-## Licença e distribuição
+## Licença
 
-O código deste projeto está sob a [licença MIT](LICENSE). Ela não altera as licenças dos modelos, do runtime nem das dependências. Antes de distribuir um instalador, revise os avisos e as licenças desses componentes. Há um [relato sobre componentes FFmpeg sob GPL em wheels do PyAV](https://github.com/PyAV-Org/PyAV/issues/2270); a licença do código PyAV não determina sozinha a licença do binário distribuído.
+O código do ScribaOWS está disponível sob a licença [MIT](LICENSE). Essa licença não substitui os termos de uso de modelos, runtimes ou componentes de terceiros.
 
-Antes de publicar, siga o [checklist de lançamento](<docs/50 - Distribuição/Checklist de lançamento.md>). Na rota da Store, a Microsoft assina o pacote aprovado; para distribuição direta do EXE, a assinatura própria permanece como última etapa, após testes e revisão das licenças.
+<div align="center">
+  <sub>Feito para transformar gravações em material útil, mantendo o contexto e o controle dos arquivos com quem os criou.</sub>
+</div>
