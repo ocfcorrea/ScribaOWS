@@ -1,14 +1,21 @@
 {
   "name": "scribaows",
   "productName": "ScribaOWS",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "license": "MIT",
   "author": "Oswaldo Correa Filho",
   "description": "Aplicativo local para transcrever gravações e gerar documentos de estudo.",
-  "repository": { "type": "git", "url": "https://github.com/ocfcorrea/ScribaOWS.git" },
-  "bugs": { "url": "https://github.com/ocfcorrea/ScribaOWS/issues" },
-  "engines": { "node": ">=24" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ocfcorrea/ScribaOWS.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ocfcorrea/ScribaOWS/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -20,15 +27,45 @@
     "appId": "com.github.ocfcorrea.scribaows",
     "productName": "ScribaOWS",
     "asar": true,
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "lib/**/*", "src/renderer/**/*", "assets/robo-close.ico", "assets/robo-completo.png", "package.json", "LICENSE"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "src/renderer/**/*",
+      "assets/robo-close.ico",
+      "assets/robo-completo.png",
+      "package.json",
+      "LICENSE"
+    ],
     "extraResources": [
-      { "from": ".build/py/scriba-worker", "to": "worker", "filter": ["**/*"] },
-      { "from": ".build/whisper-vulkan", "to": "whisper-vulkan", "filter": ["**/*"] }
+      {
+        "from": ".build/py/scriba-worker",
+        "to": "worker",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": ".build/whisper-vulkan",
+        "to": "whisper-vulkan",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "win": {
       "icon": "assets/robo-close.ico",
-      "target": [{ "target": "nsis", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "appx": {
       "applicationId": "ScribaOWS",
@@ -37,7 +74,9 @@
       "displayName": "ScribaOWS",
       "publisherDisplayName": "OCorrea",
       "backgroundColor": "#016D6F",
-      "languages": ["pt-BR"]
+      "languages": [
+        "pt-BR"
+      ]
     },
     "nsis": {
       "oneClick": false,
