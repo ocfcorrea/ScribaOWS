@@ -24,7 +24,7 @@ No modo **Completo**, o DOCX reúne a ata textual, a transcrição intercalada c
 
 ### Requisitos
 
-- Windows com PowerShell, Node.js **24+**, npm e Python **3.12+** disponíveis no `PATH`.
+- Windows x64 com PowerShell, Node.js **24+**, npm e Python **3.12+** disponíveis no `PATH` para executar pelo código-fonte. O instalador inclui esses componentes e não exige instalações separadas.
 - Espaço para dependências e modelos. O Gemma local é opcional e ocupa aproximadamente **3,35 GB**, além do runtime.
 - Internet na instalação inicial e nos downloads de modelos. Uma API remota também exige internet durante o processamento.
 
@@ -46,9 +46,9 @@ O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao inicia
 
 ### Instalador Windows
 
-Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.4-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
+Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar o instalador Windows. O build também compila e inclui o Whisper.cpp com Vulkan e CPU; quem instala não precisa de Node.js, Python, CMake ou SDKs de desenvolvimento. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
 
-Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
+No modo Automático, o mecanismo tenta NVIDIA CUDA quando pronta; sem ela, usa Vulkan em GPUs NVIDIA, AMD ou Intel compatíveis. Se o driver ou GPU não permitir aceleração, a transcrição continua pela CPU, que pode ser mais lenta. A seleção explícita **Placa NVIDIA** exige CUDA; **Somente processador** força CPU. Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
 ### Pacote para a Microsoft Store
 
@@ -101,12 +101,13 @@ As chaves remotas são armazenadas cifradas pelo `safeStorage` do Electron, usan
 | O mecanismo de fala não inicia no aplicativo instalado | Escolha **Automático** ou **Somente processador**. O instalador já inclui o mecanismo; se ele não carregar, reinicie ou reinstale o ScribaOWS e informe o código exibido na tela. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1`. |
 | Capturas ou DOCX estão bloqueados | No aplicativo instalado, reinicie ou reinstale o ScribaOWS. No ambiente de desenvolvimento, execute `.\scripts\setup-local.ps1` e reinicie. |
 | CUDA não aparece | Execute `.\scripts\setup-local.ps1 -EnableNvidia` e confira o driver NVIDIA. Você pode escolher CPU ou Automático. |
+| O computador não tem GPU dedicada | Selecione Automático ou Somente processador. A transcrição continua pela CPU; modelos maiores exigem mais memória e podem demorar bastante. |
 | Não consigo salvar a API do OpenCode | Escolha um modelo em **Carregar modelos OpenCode** ou informe seu ID manualmente; depois preencha a chave. O ID é um campo obrigatório separado da chave. |
 | O DOCX mostra um aviso no lugar das páginas do sumário | Abra no Word e use **Atualizar Campo** no sumário. |
 
 ## Desenvolvimento e documentação
 
-O código combina Electron/Node.js na interface e orquestração, `faster-whisper` para fala, PyAV/Pillow para capturas e `python-docx` para o Word. Há testes com vídeos **sintéticos**, sem gravações pessoais:
+O código combina Electron/Node.js na interface e orquestração, `faster-whisper` com CUDA NVIDIA e `whisper.cpp` com Vulkan/CPU para fala, PyAV/Pillow para capturas e `python-docx` para o Word. Há testes com vídeos **sintéticos**, sem gravações pessoais:
 
 ```powershell
 node --test tests/*.test.js

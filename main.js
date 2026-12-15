@@ -26,6 +26,7 @@ const trustedOrigin = 'app://ui';
 const rendererRoot = path.join(__dirname, 'src', 'renderer');
 const workerPath = path.join(__dirname, 'worker', 'transcribe.py');
 const reportWorkerPath = path.join(__dirname, 'worker', 'report.py');
+const packagedWhisperCliPath = app.isPackaged ? path.join(process.resourcesPath, 'whisper-vulkan', 'whisper-cli.exe') : path.join(__dirname, '.build', 'whisper-vulkan', 'whisper-cli.exe');
 const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv', 'Scripts', 'python.exe');
 const packagedWorkerPath = app.isPackaged ? path.join(process.resourcesPath, 'worker', 'scriba-worker.exe') : null;
 const defaultOutputPath = path.join(app.getPath('documents'), 'ScribaOWS');
@@ -84,6 +85,16 @@ const SPEECH_MODEL_LABELS = Object.freeze({
   'large-v3-turbo': 'Avançado', 'large-v3': 'Máximo',
 });
 
+const WHISPER_CPP_MODEL_REVISION = '5359861c739e955e79d9a303bcbc70fb988958b1';
+const WHISPER_CPP_MODELS = Object.freeze({
+  tiny: { bytes: 77691713, sha256: 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21' },
+  base: { bytes: 147951465, sha256: '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe' },
+  small: { bytes: 487601967, sha256: '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b' },
+  medium: { bytes: 1533763059, sha256: '6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208' },
+  'large-v3-turbo': { bytes: 1624555275, sha256: '1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69' },
+  'large-v3': { bytes: 3095033483, sha256: '64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2' },
+});
+
 const REMOTE_PROVIDERS = Object.freeze({
   groq: { name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', protocol: 'chat' },
   openrouter: { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', protocol: 'chat' },
@@ -109,6 +120,16 @@ function sendProgress(payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('transcription:progress', payload);
   }
+}
+
+function stopWorkerProcessTree(child) {
+  if (!child) return;
+  if (process.platform === 'win32' && Number.isInteger(child.pid)) {
+    const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, shell: false, stdio: 'ignore' });
+    killer.unref();
+    return;
+  }
+  child.kill();
 }
 
 function sendLlmProgress(payload) {
@@ -168,7 +189,7 @@ function languageRuntimeEnvironment() {
   return environment;
 }
 
-async function downloadVerified(url, destination, expectedBytes, expectedSha256, label, cancelSignal) {
+async function downloadVerified(url, destination, expectedBytes, expectedSha256, label, cancelSignal, onProgress = sendLlmProgress) {
   const partialPath = `${destination}.part`;
   const signal = cancelSignal ? AbortSignal.any([cancelSignal, AbortSignal.timeout(3 * 60 * 60 * 1000)]) : AbortSignal.timeout(3 * 60 * 60 * 1000);
   const response = await fetch(url, { redirect: 'follow', signal });
@@ -190,7 +211,7 @@ async function downloadVerified(url, destination, expectedBytes, expectedSha256,
         if (bytesWritten < 1) throw new Error(`Não foi possível gravar o arquivo de ${label}.`);
         offset += bytesWritten;
       }
-      sendLlmProgress({ type: 'download', label, percent: Math.floor(received / expectedBytes * 100) });
+      onProgress({ type: 'download', label, percent: Math.floor(received / expectedBytes * 100) });
     }
     await handle.sync();
   } catch (error) {
@@ -652,7 +673,14 @@ ipcMain.handle('app:capabilities', async (event) => {
     auto: recommendSpeechModel({ ...hardware, cudaAvailable: state.cudaAvailable }),
     cpu: recommendSpeechModel(hardware, 'cpu'),
   };
-  return { ...state, speechMessage: speechProbeMessage(state), packaged: app.isPackaged, visualReady, gpuName, localLlm, remoteAi, hardware, recommendations, outputAvailable: Boolean(outputPath), outputLabel: outputPath === defaultOutputPath ? 'Documentos\\ScribaOWS (padrão)' : path.basename(outputPath || ''), rendererNetworkEnabled: false };
+  const whisperVulkanReady = existsSync(packagedWhisperCliPath);
+  const transcriptionReady = state.transcriptionReady || whisperVulkanReady;
+  const speechMessage = state.transcriptionReady
+    ? speechProbeMessage(state)
+    : whisperVulkanReady
+      ? 'Whisper.cpp com Vulkan e CPU está incluído. Automático tenta a GPU compatível e continua pela CPU se necessário.'
+      : speechProbeMessage(state);
+  return { ...state, transcriptionReady, speechMessage, packaged: app.isPackaged, whisperVulkanReady, visualReady, gpuName, localLlm, remoteAi, hardware, recommendations, outputAvailable: Boolean(outputPath), outputLabel: outputPath === defaultOutputPath ? 'Documentos\\ScribaOWS (padrão)' : path.basename(outputPath || ''), rendererNetworkEnabled: false };
 });
 
 ipcMain.handle('app:diagnostics', async (event) => {
@@ -786,8 +814,8 @@ function runWorker(args, gpuName, hasAnalysis) {
           const event = JSON.parse(line);
           if (event.type === 'error') errorMessage = event.message;
           if (event.type === 'file-complete' && typeof event.output === 'string') outputPaths.push(event.output);
-          if (['status', 'file-start', 'progress', 'complete', 'error'].includes(event.type)) {
-            sendProgress({ type: event.type === 'complete' && hasAnalysis ? 'speech-complete' : event.type, index: event.index, count: event.count, percent: event.percent, duration: event.duration, message: event.message, device: event.device, gpuName: event.device === 'cuda' ? gpuName : null });
+          if (['status', 'file-start', 'progress', 'complete', 'error', 'device-info', 'model-download'].includes(event.type)) {
+            sendProgress({ type: event.type === 'complete' && hasAnalysis ? 'speech-complete' : event.type, phase: event.phase, index: event.index, count: event.count, percent: event.percent, duration: event.duration, message: event.message, device: event.device, gpuName: event.gpuName || (event.device === 'cuda' ? gpuName : null) });
           }
         } catch {
           // stdout inválido do worker é descartado; não é um canal de log de dados do usuário.
@@ -913,7 +941,7 @@ async function startLanguageServer(device, job) {
   child.once('error', () => { processError = true; });
   const baseUrl = `http://127.0.0.1:${port}`;
   for (let attempt = 0; attempt < 600; attempt += 1) {
-    if (job.cancelled) { child.kill(); throwIfCanceled(job); }
+    if (job.cancelled) { stopWorkerProcessTree(child); throwIfCanceled(job); }
     if (processError || child.exitCode !== null) throw new Error('O runtime local do Gemma não iniciou. Confira os arquivos e o driver Vulkan.');
     try {
       const response = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(2500) });
@@ -1117,7 +1145,7 @@ ipcMain.handle('transcription:cancel', (event) => {
   if (!activeJob.cancelled) {
     activeJob.cancelled = true;
     activeJob.controller.abort();
-    activeWorker?.kill();
+    stopWorkerProcessTree(activeWorker);
     activeLanguageServer?.kill();
     if (activeReview) {
       activeReview.resolve();
@@ -1131,7 +1159,7 @@ ipcMain.handle('transcription:cancel', (event) => {
 ipcMain.handle('transcription:start', async (event, options) => {
   assertTrustedSender(event);
   if (transcriptionRunning) throw new Error('Já existe um processamento em andamento.');
-  const job = { cancelled: false, controller: new AbortController() };
+  const job = { cancelled: false, controller: new AbortController(), tempDir: null };
   const jobOutputPath = outputPath;
   let completedSuccessfully = false;
   lastCompletedOutputPath = null;
@@ -1151,6 +1179,11 @@ ipcMain.handle('transcription:start', async (event, options) => {
   const model = options.mode === 'screenshots' ? null : requestedModel === 'auto'
     ? recommendSpeechModel({ ...(await hardwareDiagnostics(device !== 'cpu')), cudaAvailable: device !== 'cpu' && speechState.cudaAvailable }, device)
     : requestedModel;
+  const speechBackend = options.mode !== 'screenshots' && existsSync(packagedWhisperCliPath) && (device === 'cpu' || !speechState.cudaAvailable)
+    ? 'whisper.cpp'
+    : 'faster-whisper';
+  const whisperCppModel = speechBackend === 'whisper.cpp' ? WHISPER_CPP_MODELS[model] : null;
+  const whisperCppModelPath = whisperCppModel ? path.join(modelDirectory, 'whisper.cpp', `ggml-${model}.bin`) : null;
   const language = ['auto', 'pt', 'en', 'es', 'fr'].includes(options.language) ? options.language : 'auto';
   const llmDevice = ['auto', 'cpu'].includes(options.llmDevice) ? options.llmDevice : 'auto';
   const inputPaths = options.ids.map((id) => selectedPaths.get(id));
@@ -1162,7 +1195,7 @@ ipcMain.handle('transcription:start', async (event, options) => {
   }
 
   if (options.mode !== 'screenshots') {
-    if (!speechState.transcriptionReady) throw new Error(speechProbeMessage(speechState));
+    if (!speechState.transcriptionReady && speechBackend !== 'whisper.cpp') throw new Error(speechProbeMessage(speechState));
     if (device === 'cuda' && !speechState.cudaAvailable) throw new Error('O suporte NVIDIA não está instalado ou não foi detectado. Use Automático/CPU ou instale os componentes GPU.');
   }
   if (['screenshots', 'complete'].includes(options.mode) && !(await probeReportWorker())) {
@@ -1174,7 +1207,10 @@ ipcMain.handle('transcription:start', async (event, options) => {
     if (prepared.canceled) return { canceled: true, message: 'Preparação da IA local cancelada. Nenhum arquivo foi enviado.' };
   }
 
-  if (options.mode !== 'screenshots' && !(await modelCacheExists(model))) {
+  const speechModelReady = options.mode === 'screenshots' ? true : speechBackend === 'whisper.cpp'
+    ? await fs.access(whisperCppModelPath).then(() => true, () => false)
+    : await modelCacheExists(model);
+  if (options.mode !== 'screenshots' && !speechModelReady) {
     const confirmation = await dialog.showMessageBox(mainWindow, {
       type: 'question',
       buttons: ['Baixar o modelo', 'Cancelar'],
@@ -1182,13 +1218,28 @@ ipcMain.handle('transcription:start', async (event, options) => {
       cancelId: 1,
       title: 'Preparar modelo de fala',
       message: `O modelo de fala “${SPEECH_MODEL_LABELS[model] || model}” ainda não está neste computador.`,
-      detail: 'Para continuar, o aplicativo baixará os pesos do modelo do Hugging Face e os guardará localmente. Nenhum vídeo, áudio ou transcrição será enviado. Depois de baixar, a transcrição pode funcionar sem internet.',
+      detail: speechBackend === 'whisper.cpp'
+        ? `O modelo será baixado do repositório oficial whisper.cpp no Hugging Face, validado por SHA-256 e salvo localmente. Este arquivo tem cerca de ${(whisperCppModel.bytes / 1024 ** 3).toFixed(2)} GB. Nenhum vídeo, áudio ou transcrição será enviado. Depois do download, a transcrição funciona sem internet.`
+        : 'Para continuar, o aplicativo baixará os pesos do modelo do Hugging Face e os guardará localmente. Nenhum vídeo, áudio ou transcrição será enviado. Depois de baixar, a transcrição pode funcionar sem internet.',
     });
     if (confirmation.response !== 0) {
       if (remoteConfig) remoteConfig.apiKey = '';
       return { canceled: true };
     }
     throwIfCanceled(job);
+    if (speechBackend === 'whisper.cpp') {
+      await fs.mkdir(path.dirname(whisperCppModelPath), { recursive: true });
+      sendProgress({ type: 'status', message: 'Baixando o modelo Vulkan verificado…' });
+      await downloadVerified(
+        `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_CPP_MODEL_REVISION}/ggml-${model}.bin?download=true`,
+        whisperCppModelPath,
+        whisperCppModel.bytes,
+        whisperCppModel.sha256,
+        `modelo de fala ${SPEECH_MODEL_LABELS[model] || model}`,
+        job.controller.signal,
+        ({ percent }) => sendProgress({ type: 'model-download', message: 'Baixando modelo local de fala…', percent }),
+      );
+    }
   }
 
   let languageServer = null;
@@ -1207,6 +1258,12 @@ ipcMain.handle('transcription:start', async (event, options) => {
     const gpuName = await detectedGpuName();
     throwIfCanceled(job);
     const args = ['--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
+    if (speechBackend === 'whisper.cpp') {
+      job.tempDir = path.join(app.getPath('temp'), 'ScribaOWS', 'processing', randomUUID());
+      await fs.mkdir(path.dirname(job.tempDir), { recursive: true });
+      await fs.mkdir(job.tempDir, { recursive: false });
+      args.push('--backend', 'whisper.cpp', '--whisper-cli', packagedWhisperCliPath, '--whisper-model', whisperCppModelPath, '--temp-dir', job.tempDir);
+    }
     if (options.exportSubtitles === true) args.push('--export-subtitles');
     for (const inputPath of inputPaths) args.push('--input', inputPath);
     const reviewBeforeWord = options.mode === 'complete' && options.reviewTranscript === true;
@@ -1323,6 +1380,13 @@ ipcMain.handle('transcription:start', async (event, options) => {
     throw error;
   } finally {
     if (remoteConfig) remoteConfig.apiKey = '';
+    if (job.tempDir) {
+      const processingRoot = path.resolve(app.getPath('temp'), 'ScribaOWS', 'processing');
+      const tempTarget = path.resolve(job.tempDir);
+      if (path.dirname(tempTarget) === processingRoot && /^[0-9a-f-]{36}$/i.test(path.basename(tempTarget))) {
+        await fs.rm(tempTarget, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
+      }
+    }
     if (activeJob === job) activeJob = null;
     transcriptionRunning = false;
     if (completedSuccessfully) lastCompletedOutputPath = jobOutputPath;
@@ -1337,6 +1401,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  activeWorker?.kill();
+  stopWorkerProcessTree(activeWorker);
   activeLanguageServer?.kill();
 });

@@ -4,6 +4,7 @@ Este checklist registra as verificações para distribuir o instalador EXE ou su
 
 - [ ] Instalar em Windows limpo sem Node.js, Python ou GPU dedicada; testar transcrição com modelos leves, OCR, DOCX, revisão e interrupção.
 - [ ] Testar em Windows com NVIDIA usando a variante `-IncludeNvidia`; conferir uso efetivo de CUDA e fallback CPU.
+- [ ] Testar Vulkan em AMD e Intel com drivers compatíveis; confirmar fallback pela CPU quando Vulkan falhar.
 - [ ] Conferir atalhos, desinstalação, espaço em disco, download interrompido e nomes/caminhos com caracteres especiais.
 - [ ] Revisar fluxos de privacidade: processamento local sem telemetria; confirmação remota depois da revisão; OCR remoto só quando marcado.
 - [ ] Resolver as obrigações de licença dos binários realmente empacotados, especialmente FFmpeg no wheel PyAV; incluir avisos e textos de licenças aplicáveis.

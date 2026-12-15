@@ -20,6 +20,9 @@ if (($StoreIdentityName -or $StorePublisher) -and (-not $Store -or -not $StoreId
 if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) { throw 'Execute .\scripts\setup-local.ps1 antes de gerar o instalador.' }
 if (-not (Test-Path -LiteralPath $builder -PathType Leaf)) { throw 'Execute npm ci antes de gerar o instalador.' }
 
+& (Join-Path $PSScriptRoot 'build-whisper-vulkan.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar o mecanismo Vulkan do Whisper.' }
+
 $ErrorActionPreference = 'Continue'
 & $venvPython -m pip install --disable-pip-version-check -r (Join-Path $repoRoot 'requirements-build.txt')
 $pipExit = $LASTEXITCODE
@@ -53,6 +56,7 @@ if ($IncludeNvidia) {
     }
 }
 
+$pyArgs += @('--hidden-import', 'worker.whisper_cpp')
 $pyArgs += (Join-Path $repoRoot 'worker\launcher.py')
 $ErrorActionPreference = 'Continue'
 & $venvPython @pyArgs

@@ -19,10 +19,10 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 
 1. Selecionar uma ou mais gravações pelo diálogo nativo.
 2. Confirmar o modelo local na primeira utilização; pesos são armazenados no computador.
-3. Escolher modelo, idioma e dispositivo (automático, NVIDIA CUDA ou CPU).
+3. Escolher modelo, idioma e dispositivo (automático, NVIDIA CUDA ou CPU). Automático usa CUDA NVIDIA quando disponível; sem CUDA, seleciona o backend whisper.cpp com Vulkan, que pode acelerar NVIDIA/AMD/Intel compatíveis e tem backend CPU genérico embutido.
 4. Node inicia o worker Python com argumentos separados, sem shell.
 5. O worker processa arquivos sequencialmente, emite progresso sem texto transcrito e cria um TXT independente por entrada.
-6. O modo automático tenta CUDA e recorre a CPU se o acelerador falhar.
+6. O modo automático tenta CUDA e, quando não disponível, Vulkan; se Vulkan não iniciar ou falhar durante o trabalho, repete pela CPU. A seleção CPU evita a sondagem de CUDA.
 
 ## Pipeline atual de limpeza/resumo
 
@@ -42,7 +42,7 @@ Aplicativo desktop Electron local-first, com orquestração Node.js. A interface
 ## Componentes
 
 - Áudio e vídeo: FFmpeg e ferramentas compatíveis, após revisar licença e distribuição.
-- ASR local: faster-whisper 1.2.1, via Python. O perfil NVIDIA usa CTranslate2, CUDA 12 e cuDNN 9; verificar a compatibilidade do runtime em cada instalação Windows.
+- ASR local: faster-whisper 1.2.1 com CTranslate2 para CUDA NVIDIA quando disponível; fallback/alternativa whisper.cpp v1.9.6, compilado para Vulkan e CPU x64 genérica. Vulkan usa o driver do fabricante e pode expor NVIDIA, AMD ou Intel. Sem GPU compatível, o backend CPU continua disponível; modelos ficam fora do pacote e são baixados após confirmação. Ver inventário para licenças separadas de código, pesos e runtimes.
 - LLM: runtime portable `llama.cpp` (sem instalação de Ollama) e modelo Gemma 4 E2B Q4, baixados somente após confirmação e validados por SHA-256. O pacote Windows Vulkan inclui backend GPU para drivers compatíveis, além de CPU. Limpeza e resumo executam no processo local, com contexto em blocos e outputs separados.
 - API remota opcional: presets OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Groq e OpenCode, mais endpoint customizado seguro; protocolo compatível selecionável, consentimento por tarefa, chave cifrada com Electron `safeStorage`, sem fallback remoto silencioso.
 - DOCX: geração de estilos e campos Word; verificar paginação com Word/LibreOffice disponível.

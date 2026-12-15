@@ -160,6 +160,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir")
     parser.add_argument("--model", default="small", choices=sorted(ALLOWED_MODELS))
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
+    parser.add_argument("--backend", choices=("faster-whisper", "whisper.cpp"), default="faster-whisper")
+    parser.add_argument("--whisper-cli")
+    parser.add_argument("--whisper-model")
+    parser.add_argument("--temp-dir")
     parser.add_argument("--language", default="auto")
     parser.add_argument("--download-root", required=True)
     parser.add_argument("--export-subtitles", action="store_true")
@@ -187,6 +191,30 @@ def run() -> int:
     if args.model not in ALLOWED_MODELS:
         emit("error", message="O modelo selecionado não é permitido.")
         return 2
+
+    if args.backend == "whisper.cpp":
+        if not args.whisper_cli or not args.whisper_model:
+            emit("error", message="O mecanismo Vulkan e o modelo de fala não estão preparados.")
+            return 2
+        from worker.whisper_cpp import transcribe_with_whisper_cpp
+
+        try:
+            output_paths = transcribe_with_whisper_cpp(
+                Path(args.whisper_cli).resolve(strict=True),
+                Path(args.whisper_model).resolve(strict=True),
+                inputs,
+                output_dir,
+                None if args.language == "auto" else args.language,
+                args.export_subtitles,
+                force_cpu=args.device == "cpu",
+                temp_root=Path(args.temp_dir).resolve() if args.temp_dir else None,
+            )
+            emit("complete", count=len(output_paths), device="whisper.cpp")
+            return 0
+        except Exception as error:
+            print(f"Transcrição Vulkan interrompida: {type(error).__name__}", file=sys.stderr)
+            emit("error", message="Não foi possível transcrever com o mecanismo Vulkan. Confira o modelo, o driver gráfico e o espaço disponível.")
+            return 1
 
     register_nvidia_dll_directories()
     from faster_whisper import WhisperModel

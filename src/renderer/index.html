@@ -105,7 +105,7 @@
       <div id="speech-engine-status" class="engine-status" role="status">Verificando o mecanismo de reconhecimento de fala…</div>
       <div id="visual-engine-status" class="engine-status" role="status">Verificando extração de imagens e Word…</div>
       <p id="speech-engine-help" class="engine-help">O Gemma cria limpeza e resumo. A transcrição da fala depende também do mecanismo local Whisper, que é um componente separado.</p>
-      <div class="gpu-note"><span aria-hidden="true">◈</span> Automático tenta usar a NVIDIA e recorre à CPU se necessário. CUDA no Windows requer instalar os componentes NVIDIA opcionais.</div>
+      <div class="gpu-note"><span aria-hidden="true">◈</span> Automático prioriza NVIDIA com CUDA; sem CUDA tenta Vulkan em GPUs compatíveis Intel, AMD ou NVIDIA e recorre à CPU. A aceleração depende do driver instalado.</div>
       <fieldset class="llm-backend-select">
         <legend>IA para limpeza e resumo</legend>
         <label data-help="A IA roda neste computador. Se o modelo ainda não estiver instalado, o aplicativo pedirá autorização para baixá-lo ao iniciar."><input type="radio" name="llm-backend" value="local" checked><span>No meu computador — privado, sem chave</span></label>

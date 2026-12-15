@@ -11,7 +11,7 @@ Gerar materiais de estudo a partir de gravações locais, mantendo timestamps e 
 - Processar a mídia por caminho em etapas, sem copiar o arquivo inteiro para a memória do navegador.
 - Mostrar progresso, etapa atual, duração estimada quando disponível, erros compreensíveis, cancelamento e retomada segura.
 - Permitir configurar pasta de trabalho temporária; deixar claro quando espaço em disco será usado.
-- Oferecer CPU, NVIDIA CUDA e modo automático quando compatíveis.
+- Oferecer CPU, NVIDIA CUDA, Vulkan para GPUs compatíveis NVIDIA/AMD/Intel e modo automático com fallback pela CPU.
 
 ## Modos de saída
 

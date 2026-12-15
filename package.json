@@ -1,7 +1,7 @@
 {
   "name": "scribaows",
   "productName": "ScribaOWS",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "license": "MIT",
   "author": "Oswaldo Correa Filho",
@@ -19,7 +19,8 @@
     "directories": { "output": "dist" },
     "files": ["main.js", "preload.js", "lib/**/*", "src/renderer/**/*", "assets/robo-close.ico", "assets/robo-completo.png", "package.json", "LICENSE"],
     "extraResources": [
-      { "from": ".build/py/scriba-worker", "to": "worker", "filter": ["**/*"] }
+      { "from": ".build/py/scriba-worker", "to": "worker", "filter": ["**/*"] },
+      { "from": ".build/whisper-vulkan", "to": "whisper-vulkan", "filter": ["**/*"] }
     ],
     "win": {
       "icon": "assets/robo-close.ico",

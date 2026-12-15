@@ -380,7 +380,7 @@ function updateAction() {
   engineStatus.textContent = !needsSpeech ? 'Reconhecimento de fala: não necessário para capturas' : capabilities.verificationDelayed ? 'Reconhecimento de fala: carregamento lento; tentativa disponível' : capabilities.transcriptionReady ? 'Reconhecimento de fala: pronto' : 'Reconhecimento de fala: não carregou';
   engineHelp.textContent = !needsSpeech
     ? 'As imagens são extraídas localmente do vídeo, sem transcrição e sem modelo de linguagem.'
-    : capabilities.speechMessage || 'Verificando o mecanismo local de fala.';
+    : `${capabilities.speechMessage || 'Verificando o mecanismo local de fala.'} ${capabilities.whisperVulkanReady ? 'No modo Automático, NVIDIA usa CUDA quando disponível; outras GPUs compatíveis podem usar Vulkan, com CPU como alternativa.' : 'Este ambiente ainda não tem o componente Vulkan preparado; o modo Automático usa NVIDIA ou CPU.'}`;
   const visualStatus = document.querySelector('#visual-engine-status');
   visualStatus.hidden = !needsVisual;
   visualStatus.classList.toggle('engine-ready', Boolean(capabilities.visualReady));
@@ -388,7 +388,7 @@ function updateAction() {
   visualStatus.textContent = capabilities.visualReady ? 'Extração de imagens e Word: pronto' : capabilities.packaged ? 'Extração de imagens e Word: componente do instalador não carregou' : 'Extração de imagens e Word: instale com .\\scripts\\setup-local.ps1';
   document.querySelector('#review-summary').textContent = `Resultado: ${mode === 'clean' ? 'Transcrição limpa' : mode === 'summary' ? 'Resumo e pautas' : mode === 'complete' ? 'Completo' : mode === 'screenshots' ? 'Capturas da apresentação' : 'Transcrição'} · ${files.size} arquivo(s) · destino: ${outputSelected ? outputName.textContent : 'não escolhido'}.`;
   const gpu = capabilities.gpuName || 'GPU NVIDIA não identificada';
-  const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `GPU ${gpu}, com CPU se necessário` : 'CPU';
+  const speechPlan = !needsSpeech ? 'não necessária' : document.querySelector('#device').value === 'cpu' ? 'CPU' : document.querySelector('#device').value === 'cuda' ? `NVIDIA CUDA: ${gpu}` : capabilities.cudaAvailable ? `NVIDIA CUDA: ${gpu}, com CPU se necessário` : capabilities.whisperVulkanReady ? 'Vulkan automático (GPU compatível ou CPU)' : 'CPU';
   const languagePlan = !llmMode ? 'não necessária' : selectedLlmBackend() === 'remote' ? `API remota: ${remoteAiConfig.providerName || 'a configurar'}` : document.querySelector('#llm-device').value === 'cpu' ? 'CPU' : `Vulkan automático: ${capabilities.gpuName || 'GPU se detectada'}, ou CPU`;
   const visualTransfer = mode === 'complete' && selectedLlmBackend() === 'remote' && document.querySelector('#include-visual-text').checked
     ? ' Texto OCR dos slides também será enviado à API após confirmação; as imagens permanecerão locais.'
@@ -744,8 +744,15 @@ window.localApp.onTranscriptionProgress((event) => {
     setOverallProgress(speechShare() + (reviewEnd - speechShare()) * event.completed / Math.max(1, event.total));
     message.textContent = `Revisão da gravação ${event.completed} de ${event.total} concluída.`;
   }
-  if (event.device === 'cuda' || event.device === 'cpu') {
-    document.querySelector('#speech-device-flag').textContent = event.device === 'cuda' ? `Fala: GPU ${event.gpuName || capabilities.gpuName || 'NVIDIA'}` : 'Fala: CPU';
+  if (event.device === 'cuda' || event.device === 'cpu' || event.device === 'vulkan') {
+    document.querySelector('#speech-device-flag').textContent = event.device === 'cuda' ? `Fala: GPU ${event.gpuName || capabilities.gpuName || 'NVIDIA'} (CUDA)` : event.device === 'vulkan' ? `Fala: GPU ${event.gpuName || 'Vulkan'}` : 'Fala: CPU';
+  }
+  if (event.type === 'device-info' && event.phase === 'speech') {
+    document.querySelector('#speech-device-flag').textContent = event.device === 'vulkan' ? `Fala: GPU ${event.gpuName || 'Vulkan'}` : event.device === 'cpu' ? 'Fala: CPU' : 'Fala: dispositivo não confirmado';
+  }
+  if (event.type === 'model-download') {
+    message.textContent = `${event.message || 'Baixando modelo local de fala…'} ${event.percent}%`;
+    setOverallProgress(Math.min(8, event.percent * 0.08));
   }
   if (event.type === 'file-start') {
     progressPhase = 'speech';
