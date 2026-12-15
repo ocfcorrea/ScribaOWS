@@ -29,7 +29,7 @@ const reportWorkerPath = path.join(__dirname, 'worker', 'report.py');
 const pythonPath = process.env.TRANSCRICAO_PYTHON || path.join(__dirname, '.venv', 'Scripts', 'python.exe');
 const packagedWorkerPath = app.isPackaged ? path.join(process.resourcesPath, 'worker', 'scriba-worker.exe') : null;
 const defaultOutputPath = path.join(app.getPath('documents'), 'ScribaOWS');
-const donationQrPath = path.join(__dirname, 'assets', 'donate-pix.png');
+const donationQrPath = path.join(__dirname, 'assets', 'donate-pix.jpg');
 const workerProbeTimeoutMs = app.isPackaged ? 30000 : 20000;
 const speechProbePromises = new Map();
 let reportProbePromise = null;
@@ -51,7 +51,7 @@ async function readDonationQr() {
     const stat = await fs.lstat(donationQrPath);
     if (!stat.isFile() || stat.size < 100 || stat.size > 2_000_000) return null;
     const contents = await fs.readFile(donationQrPath);
-    return contents.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? contents : null;
+    return contents[0] === 0xff && contents[1] === 0xd8 && contents[contents.length - 2] === 0xff && contents[contents.length - 1] === 0xd9 ? contents : null;
   } catch { return null; }
 }
 const selectedPaths = new Map();
@@ -551,12 +551,12 @@ app.whenReady().then(async () => {
       ['/styles.css', 'text/css; charset=utf-8'],
       ['/renderer.js', 'text/javascript; charset=utf-8'],
       ['/brand.png', 'image/png'],
-      ['/donate-pix.png', 'image/png'],
+      ['/donate-pix.jpg', 'image/jpeg'],
     ]);
     const contentType = allowedAssets.get(url.pathname);
     if (!contentType) return new Response('Not found', { status: 404 });
     try {
-      const contents = url.pathname === '/donate-pix.png'
+      const contents = url.pathname === '/donate-pix.jpg'
         ? await readDonationQr()
         : await fs.readFile(url.pathname === '/brand.png' ? path.join(__dirname, 'assets', 'robo-completo.png') : path.join(rendererRoot, url.pathname.slice(1)));
       if (!contents) return new Response('Not found', { status: 404 });

@@ -11,7 +11,8 @@
 *.pfx
 secrets/
 remote-ai-config.enc
-/assets/donate-pix.png
+/assets/donate-pix.jpg
+/qr-pix-email.jpg
 
 # Dependências e caches
 node_modules/

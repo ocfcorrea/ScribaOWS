@@ -47,7 +47,7 @@ let openHelpButton = null;
 async function showCompletionDialog() {
   const status = await window.localApp.getCompletionStatus().catch(() => ({ donationQrAvailable: false }));
   donationPanel.hidden = !status.donationQrAvailable;
-  if (status.donationQrAvailable) donationQr.src = './donate-pix.png';
+  if (status.donationQrAvailable) donationQr.src = './donate-pix.jpg';
   else donationQr.removeAttribute('src');
   completionError.hidden = true;
   completionError.textContent = '';

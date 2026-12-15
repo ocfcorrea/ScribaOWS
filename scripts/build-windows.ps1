@@ -73,6 +73,8 @@ try {
         # python-docx templates inside the PyInstaller archive.
         $config = Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json
         $config.build.extraResources[0].from = '.build/py-store/worker'
+        # O AppX da Microsoft Store não recebe QR, convite ou imagem de doação.
+        $config.build.files = @($config.build.files | Where-Object { $_ -ne 'assets/donate-pix.jpg' })
         if ($StoreIdentityName) {
             $config.build.appx | Add-Member -NotePropertyName identityName -NotePropertyValue $StoreIdentityName -Force
             $config.build.appx | Add-Member -NotePropertyName publisher -NotePropertyValue $StorePublisher -Force
@@ -86,13 +88,13 @@ try {
         if ($buildExit -ne 0) { throw 'Falha ao gerar o pacote da Microsoft Store.' }
     } else {
         $config = Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json
-        $donationPng = Join-Path $repoRoot 'assets\donate-pix.png'
-        if (Test-Path -LiteralPath $donationPng -PathType Leaf) {
-            $qrBytes = [System.IO.File]::ReadAllBytes($donationPng)
-            if ($qrBytes.Length -lt 100 -or $qrBytes.Length -gt 2000000 -or ($qrBytes[0..7] -join ',') -ne '137,80,78,71,13,10,26,10') {
-                throw 'A imagem do QR Pix precisa ser um PNG válido de até 2 MB.'
+        $donationJpeg = Join-Path $repoRoot 'assets\donate-pix.jpg'
+        if (Test-Path -LiteralPath $donationJpeg -PathType Leaf) {
+            $qrBytes = [System.IO.File]::ReadAllBytes($donationJpeg)
+            if ($qrBytes.Length -lt 100 -or $qrBytes.Length -gt 2000000 -or $qrBytes[0] -ne 255 -or $qrBytes[1] -ne 216 -or $qrBytes[$qrBytes.Length - 2] -ne 255 -or $qrBytes[$qrBytes.Length - 1] -ne 217) {
+                throw 'A imagem do QR Pix precisa ser um JPG válido de até 2 MB.'
             }
-            $config.build.files += 'assets/donate-pix.png'
+            $config.build.files += 'assets/donate-pix.jpg'
         }
         $installerConfig = Join-Path $buildRoot 'installer-config.json'
         $config.build | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $installerConfig -Encoding UTF8

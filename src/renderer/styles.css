@@ -207,7 +207,7 @@ h2 { font-size: 19px; }
 .help-popover[hidden] { display: none; }
 @media (max-width: 980px) { .timeline-step strong { font-size: 12px; } }
 
-.completion-dialog { width: min(690px, calc(100vw - 36px)); max-height: calc(100vh - 36px); padding: 26px; border: 1px solid #97C3C4; border-radius: 18px; background: #F8FAFA; color: #102020; box-shadow: 0 24px 70px #10202045; }
+.completion-dialog { width: min(760px, calc(100vw - 36px)); max-height: calc(100vh - 36px); padding: 26px; border: 1px solid #97C3C4; border-radius: 18px; background: #F8FAFA; color: #102020; box-shadow: 0 24px 70px #10202045; }
 .completion-dialog::backdrop { background: #10202099; }
 .completion-heading { display: flex; gap: 18px; align-items: flex-start; }
 .completion-heading h2 { margin: 2px 0 8px; font-size: 25px; }
@@ -219,7 +219,7 @@ h2 { font-size: 19px; }
 .donation-panel strong { color: #016D6F; font-size: 17px; }
 .donation-panel p { margin: 7px 0 10px; font-size: 14px; line-height: 1.5; }
 .donation-panel small { color: #3B7778; font-size: 12px; line-height: 1.4; }
-.donation-panel img { flex: 0 0 172px; width: 172px; height: 172px; padding: 5px; object-fit: contain; border: 1px solid #D2E3E3; border-radius: 9px; background: white; }
+.donation-panel img { flex: 0 0 260px; width: 260px; height: 260px; padding: 5px; object-fit: contain; border: 1px solid #D2E3E3; border-radius: 9px; background: white; }
 .completion-error { margin: 16px 0 0; color: #A23B38; font-size: 13px; }
 .completion-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
 @media (max-width: 620px) { .completion-dialog { padding: 18px; } .donation-panel { flex-direction: column; align-items: flex-start; } .completion-actions { flex-wrap: wrap; } }

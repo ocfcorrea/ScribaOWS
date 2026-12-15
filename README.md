@@ -46,7 +46,7 @@ O aplicativo pergunta antes de baixar um modelo de fala ainda ausente. Ao inicia
 
 ### Instalador Windows
 
-Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.2-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
+Após `npm ci` e `.\scripts\setup-local.ps1`, execute `npm run dist:win` para criar `dist/ScribaOWS-Setup-0.1.3-x64.exe`. O instalador permite escolher a pasta e cria atalhos no Menu Iniciar e na área de trabalho. Ele inclui o worker Python empacotado; quem instala não precisa configurar Node.js ou Python. Os modelos de fala e Gemma continuam opcionais e são baixados sob confirmação na primeira utilização.
 
 Para incluir CUDA/cuDNN no instalador, instale antes as bibliotecas com `.\scripts\setup-local.ps1 -EnableNvidia` e execute `.\scripts\build-windows.ps1 -IncludeNvidia`. Essa variante é bem maior. Consulte o [guia do instalador](<docs/50 - Distribuição/Instalador Windows.md>) antes de distribuir: o executável local não é assinado e as licenças dos binários empacotados exigem revisão.
 
@@ -56,7 +56,7 @@ Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. Os três val
 
 ### Apoio opcional
 
-Após concluir um processamento, o aplicativo oferece abrir a pasta dos resultados. No instalador EXE, também pode exibir um QR Pix de apoio se o responsável colocar uma imagem bancária em `assets/donate-pix.png` antes do build; esse arquivo é ignorado pelo Git. O pacote AppX não inclui o QR direto, conforme as [regras de pagamento da Microsoft Store](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies#108-financial-transactions). Veja o [guia de apoio](<docs/50 - Distribuição/Apoio ao projeto.md>) para configuração e limites.
+Após concluir um processamento, o aplicativo oferece abrir a pasta dos resultados. No instalador EXE, também pode exibir um QR Pix de apoio se o responsável colocar uma imagem bancária em `assets/donate-pix.jpg` antes do build; esse arquivo é ignorado pelo Git. O pacote AppX não inclui convite de doação nem QR Pix; a integração exigiria uma API de pagamento aceita pela Microsoft Store. Veja o [guia de apoio](<docs/50 - Distribuição/Apoio ao projeto.md>) para configuração e limites.
 
 ### Fluxo na interface
 
