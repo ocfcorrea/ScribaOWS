@@ -10,12 +10,17 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+try:
+    from worker.errors import safe_worker_error
+except ModuleNotFoundError:  # execução como script isolado no worker empacotado
+    from errors import safe_worker_error
+
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
 _DLL_HANDLES: list[Any] = []
 
 
 def emit(kind: str, **data: Any) -> None:
-    sys.stdout.buffer.write((json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
+    sys.stdout.buffer.write((json.dumps({"schemaVersion": 1, "type": kind, **data}, ensure_ascii=False) + "\n").encode("utf-8"))
     sys.stdout.buffer.flush()
 
 
@@ -166,6 +171,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--temp-dir")
     parser.add_argument("--language", default="auto")
     parser.add_argument("--download-root", required=True)
+    parser.add_argument("--revision")
     parser.add_argument("--export-subtitles", action="store_true")
     return parser.parse_args()
 
@@ -231,7 +237,8 @@ def run() -> int:
         attempts.append("cpu")
 
     download_root = str(Path(args.download_root).resolve())
-    completed_paths: set[Path] = set()
+    model = None
+    selected_device = device
     for attempt_index, selected_device in enumerate(attempts):
         try:
             emit("status", message="Carregando modelo local de reconhecimento de fala.", device=selected_device)
@@ -241,22 +248,32 @@ def run() -> int:
                 import ctranslate2
                 supported_types = ctranslate2.get_supported_compute_types("cpu")
                 compute_type = "int8" if "int8" in supported_types else "float32"
-            model = WhisperModel(args.model, device=selected_device, compute_type=compute_type, download_root=download_root)
-            for index, input_path in enumerate(inputs, start=1):
-                if input_path in completed_paths:
-                    continue
-                transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device, args.export_subtitles)
-                completed_paths.add(input_path)
-            emit("complete", count=len(completed_paths), device=selected_device)
-            return 0
+            model = WhisperModel(args.model, device=selected_device, compute_type=compute_type, download_root=download_root, revision=args.revision)
         except Exception as error:
             if attempt_index + 1 < len(attempts):
                 emit("status", message="GPU indisponível; continuando pela CPU.", device="cpu")
                 continue
             print(f"Transcrição interrompida: {type(error).__name__}", file=sys.stderr)
-            emit("error", message="Não foi possível transcrever. Confira o mecanismo local, o modelo e o espaço disponível.")
+            code, message = safe_worker_error(error, "speech")
+            emit("error", code=code, message=message)
             return 1
-    return 1
+    if model is None:
+        return 1
+
+    completed_paths: set[Path] = set()
+    try:
+        for index, input_path in enumerate(inputs, start=1):
+            if input_path in completed_paths:
+                continue
+            transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device, args.export_subtitles)
+            completed_paths.add(input_path)
+        emit("complete", count=len(completed_paths), device=selected_device)
+        return 0
+    except Exception as error:
+        print(f"Transcrição interrompida: {type(error).__name__}", file=sys.stderr)
+        code, message = safe_worker_error(error, "speech")
+        emit("error", code=code, message=message)
+        return 1
 
 
 if __name__ == "__main__":

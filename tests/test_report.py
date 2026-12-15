@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from docx import Document
 from rapidocr import RapidOCR
 
-from worker.report import capture_video, make_report, read_visual_text
+from worker.report import capture_video, clean_text, make_report, read_visual_text
 
 
 def synthetic_video(destination: Path) -> None:
@@ -32,6 +32,9 @@ def synthetic_video(destination: Path) -> None:
 
 
 class ReportTest(unittest.TestCase):
+    def test_clean_text_remove_caracteres_invalidos_para_xml(self) -> None:
+        self.assertEqual(clean_text("ok\x00\x01\x0b\x0c\ud800fim"), "okfim")
+
     def test_ocr_lê_texto_sintético_localmente(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "slide.png"
@@ -54,14 +57,15 @@ class ReportTest(unittest.TestCase):
             summary = root / "resumo.md"
             for item in (transcript, clean):
                 item.write_text("[00:00:02] Texto falado sintético.\n", encoding="utf-8")
-            summary.write_text("# Pauta\nTexto sintético.\n", encoding="utf-8")
+            summary.write_text("# Pauta\nTexto\x00 sintético.\n", encoding="utf-8")
             manifest = root / "capturas.json"
-            manifest.write_text(json.dumps({"files": [video.name], "durations": [8.0], "captures": [{"path": str(image_path), "file_index": 1, "local_seconds": 0.0, "global_seconds": 0.0, "ocr_text": "Prazo sintético"}]}), encoding="utf-8")
+            manifest.write_text(json.dumps({"files": [video.name], "durations": [8.0], "captures": [{"path": str(image_path), "file_index": 1, "local_seconds": 0.0, "global_seconds": 0.0, "ocr_text": "Prazo\x00 sintético"}]}), encoding="utf-8")
             worker = Path(__file__).resolve().parents[1] / "worker" / "report.py"
             result = subprocess.run([sys.executable, str(worker), "--mode", "complete", "--input", str(video), "--output-dir", str(root), "--transcript", str(transcript), "--clean", str(clean), "--summary", str(summary), "--capture-manifest", str(manifest)], capture_output=True, text=True, check=True)
             self.assertIn('"type": "result"', result.stdout)
             document = Document(next(root.glob("relatorio_completo_*.docx")))
             self.assertIn("Prazo sintético", "\n".join(paragraph.text for paragraph in document.paragraphs))
+            self.assertIn("Texto sintético.", "\n".join(paragraph.text for paragraph in document.paragraphs))
 
     def test_probe_reports_dependencies_ready(self) -> None:
         worker = Path(__file__).resolve().parents[1] / "worker" / "report.py"
