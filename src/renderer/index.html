@@ -146,7 +146,7 @@
     </section>
 
     <section id="progress-panel" class="progress-panel" aria-live="polite" hidden>
-      <div class="progress-heading"><div class="progress-copy"><strong>Andamento do processamento</strong><span id="progress-message">Aguardando início…</span></div><button id="cancel-process" class="button button-cancel" type="button" hidden>Interromper processo</button></div>
+      <div class="progress-heading"><div class="progress-copy"><strong>Andamento do processamento</strong><span id="progress-message">Aguardando início…</span></div><div class="progress-actions"><button id="error-report-button" class="button button-secondary" type="button" hidden>Preparar relato de erro</button><button id="cancel-process" class="button button-cancel" type="button" hidden>Interromper processo</button></div></div>
       <div class="progress-hardware"><span id="speech-device-flag">Fala: aguardando</span><span id="language-device-flag">IA: aguardando</span></div>
       <div id="progress-eta" class="progress-eta">Tempo restante: calculando após o primeiro progresso</div>
       <div id="progress-stages" class="progress-stages" aria-label="Etapas do processamento"></div>
@@ -170,6 +170,14 @@
     </div>
     <p id="completion-error" class="completion-error" role="alert" hidden></p>
     <div class="completion-actions"><button id="close-completion" class="button button-secondary" type="button">Fechar</button><button id="open-completed-output" class="button button-primary" type="button">Abrir pasta dos resultados</button></div>
+  </dialog>
+  <dialog id="error-report-dialog" class="completion-dialog" aria-labelledby="error-report-title" aria-describedby="error-report-description">
+    <p class="eyebrow">SUPORTE DO SCRIBAOWS</p>
+    <h2 id="error-report-title">Revise o relato antes de enviar</h2>
+    <p id="error-report-description">O ScribaOWS não envia nada automaticamente. O texto abaixo não inclui gravações, transcrições, chaves ou caminhos locais. Ao continuar, ele será copiado e o formulário do GitHub será aberto no navegador; você poderá revisar e enviar o relato.</p>
+    <textarea id="error-report-text" class="error-report-text" readonly rows="10" aria-label="Relato técnico para revisar"></textarea>
+    <p id="error-report-status" role="status"></p>
+    <div class="completion-actions"><button id="cancel-error-report" class="button button-secondary" type="button">Cancelar</button><button id="copy-open-error-report" class="button button-primary" type="button">Copiar e abrir GitHub</button></div>
   </dialog>
   <div id="help-popover" class="help-popover" role="tooltip" hidden></div>
   <script src="./renderer.js" defer></script>

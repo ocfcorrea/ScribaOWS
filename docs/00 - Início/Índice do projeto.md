@@ -19,6 +19,7 @@ Notas do cofre Obsidian para o projeto **ScribaOWS**.
 - [[50 - Distribuição/Instalador Windows|Instalador Windows]]
 - [[50 - Distribuição/Microsoft Store|Pacote para a Microsoft Store]]
 - [[50 - Distribuição/Apoio ao projeto|Apoio ao projeto]]
+- [[50 - Distribuição/Relatos de erro|Relatos de erro pelo GitHub]]
 - [[50 - Distribuição/Checklist de lançamento|Checklist de lançamento]]
 - [[50 - Distribuição/Inventário de licenças|Inventário preliminar de licenças]]
 

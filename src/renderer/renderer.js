@@ -68,6 +68,56 @@ document.querySelector('#open-completed-output').addEventListener('click', async
   } finally { button.disabled = false; }
 });
 
+const errorReportDialog = document.querySelector('#error-report-dialog');
+const errorReportButton = document.querySelector('#error-report-button');
+const errorReportText = document.querySelector('#error-report-text');
+const errorReportStatus = document.querySelector('#error-report-status');
+function redactErrorDetails(value) {
+  return String(value || 'Falha sem mensagem detalhada.')
+    .replace(/\b[A-Za-z]:\\[^:\r\n]+(?::\d+(?::\d+)?\b|["'\r\n]|$)/g, '[caminho local removido]')
+    .replace(/\\\\[^\r\n]+?(?::\d+(?::\d+)?\b|["'\r\n]|$)/g, '[caminho de rede removido]')
+    .replace(/\b[^\s"']+\.(?:mkv|mp4|mov|avi|webm|mp3|wav|m4a|aac|flac|ogg|srt|vtt|txt|docx)\b/gi, '[nome de arquivo removido]')
+    .replace(/(?:sk-(?:or-v1-|ant-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{20,}|hf_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+\S+|(?:api[_-]?key|token|secret)\s*[:=]\s*\S+)/gi, '[segredo removido]')
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[e-mail removido]')
+    .slice(0, 800);
+}
+
+errorReportButton.addEventListener('click', async () => {
+  const context = await window.localApp.getErrorReportContext();
+  const report = [
+    '## Relato técnico do ScribaOWS',
+    `- Versão: ${context.appVersion}`,
+    `- Sistema: ${context.platform} ${context.osVersion} (${context.architecture})`,
+    `- Resultado selecionado: ${document.querySelector('input[name="mode"]:checked')?.value || 'não identificado'}`,
+    `- Processamento de fala: ${document.querySelector('#device').value}`,
+    `- Modelo de fala selecionado: ${document.querySelector('#model').value}`,
+    `- GPU identificada: ${redactErrorDetails(capabilities.gpuName || 'não identificada')}`,
+    `- Dispositivo de fala indicado: ${redactErrorDetails(document.querySelector('#speech-device-flag').textContent)}`,
+    `- Etapa da falha: ${progressPhase || 'não identificada'}`,
+    `- Mensagem: ${redactErrorDetails(jobErrorMessage || document.querySelector('#progress-message').textContent)}`,
+    '',
+    '## O que eu estava fazendo?',
+    '[Descreva os passos, sem anexar gravações ou transcrições.]',
+  ].join('\n');
+  errorReportText.value = report;
+  errorReportStatus.textContent = '';
+  errorReportDialog.showModal();
+});
+
+document.querySelector('#cancel-error-report').addEventListener('click', () => errorReportDialog.close());
+document.querySelector('#copy-open-error-report').addEventListener('click', async () => {
+  const button = document.querySelector('#copy-open-error-report');
+  button.disabled = true;
+  try {
+    await window.localApp.copyErrorReport(errorReportText.value);
+    await window.localApp.openErrorReportForm();
+    errorReportStatus.textContent = 'Relato copiado. No formulário do GitHub, revise e cole no campo “Detalhes técnicos”; só então envie.';
+    errorReportDialog.close();
+  } catch (error) {
+    errorReportStatus.textContent = readableIpcError(error, 'Não foi possível abrir o formulário. Você ainda pode copiar o texto manualmente.');
+  } finally { button.disabled = false; }
+});
+
 for (const [index, host] of [...document.querySelectorAll('[data-help]')].entries()) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -759,7 +809,7 @@ window.localApp.onTranscriptionProgress((event) => {
     message.textContent = event.message || `${event.count} transcrição${event.count === 1 ? '' : 'ões'} concluída${event.count === 1 ? '' : 's'}. Confira a pasta de saída.`;
     setOverallProgress(100);
   }
-  if (event.type === 'error') { progressPhase = 'failed'; jobErrorMessage = event.message; message.textContent = event.message; }
+  if (event.type === 'error') { progressPhase = 'failed'; jobErrorMessage = event.message; message.textContent = event.message; errorReportButton.hidden = false; }
   updateTiming();
 });
 
@@ -820,6 +870,7 @@ startButton.addEventListener('click', async () => {
   visualStartedAt = selectedMode() === 'screenshots' ? Date.now() : 0;
   visualPercent = 0;
   jobErrorMessage = null;
+  errorReportButton.hidden = true;
   startButton.disabled = true;
   chooseFiles.disabled = true;
   chooseOutput.disabled = true;
@@ -860,6 +911,8 @@ startButton.addEventListener('click', async () => {
     }
   } catch (error) {
     progressPhase = cancelRequested ? 'canceled' : 'failed';
+    jobErrorMessage = jobErrorMessage || error.message || 'Falha sem mensagem detalhada.';
+    errorReportButton.hidden = progressPhase !== 'failed';
     document.querySelector('#progress-message').textContent = cancelRequested
       ? 'Processamento interrompido. Arquivos já concluídos podem permanecer na pasta de saída.'
       : jobErrorMessage || (error.message || 'O processamento falhou.').replace(/^Error invoking remote method '[^']+': Error: /, '');

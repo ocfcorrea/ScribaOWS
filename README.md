@@ -58,6 +58,10 @@ Execute `npm run dist:store` para gerar um arquivo AppX em `dist/`. Os três val
 
 Após concluir um processamento, o aplicativo oferece abrir a pasta dos resultados. No instalador EXE, também pode exibir um QR Pix de apoio se o responsável colocar uma imagem bancária em `assets/donate-pix.jpg` antes do build; esse arquivo é ignorado pelo Git. O pacote AppX não inclui convite de doação nem QR Pix; a integração exigiria uma API de pagamento aceita pela Microsoft Store. Veja o [guia de apoio](<docs/50 - Distribuição/Apoio ao projeto.md>) para configuração e limites.
 
+### Relatar um erro
+
+Quando o processamento falha, a pessoa pode preparar um relato técnico e abrir o formulário de Issues do GitHub no navegador. O ScribaOWS não envia nada automaticamente: o usuário revisa o texto, cola no formulário e decide se envia. O relatório omite mídia, transcrições, nomes e caminhos locais. Isso funciona também na versão da Microsoft Store; exige internet e uma conta GitHub para publicar a Issue. Consulte o [guia de relatos](<docs/50 - Distribuição/Relatos de erro.md>).
+
 ### Fluxo na interface
 
 1. **Gravações:** escolha um ou mais arquivos de áudio/vídeo. Se não alterar o destino, o aplicativo cria `ScribaOWS` dentro da pasta Documentos do Windows e salva os resultados ali. Você também pode escolher outra pasta, inclusive a raiz de uma unidade como `F:\`. A seleção usa o diálogo nativo do Windows; o aplicativo mantém os caminhos no processo principal.

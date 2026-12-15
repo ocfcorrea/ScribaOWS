@@ -1,0 +1,26 @@
+name: Relatar um problema
+description: Envie um problema técnico do ScribaOWS
+title: "[Problema] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Antes de enviar, remova qualquer dado pessoal. Não anexe gravações,
+        transcrições, capturas de tela com conteúdo privado, chaves ou caminhos locais.
+  - type: textarea
+    id: technical-details
+    attributes:
+      label: Detalhes técnicos
+      description: Cole aqui o relato preparado pelo ScribaOWS e revise antes de enviar.
+      placeholder: Versão, sistema, modo, etapa e mensagem de erro
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Como reproduzir
+      description: Descreva os passos com nomes fictícios; não envie mídia real.
+      placeholder: 1. Abri o ScribaOWS…
+    validations:
+      required: true

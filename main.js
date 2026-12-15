@@ -4,7 +4,7 @@ const { createServer } = require('node:net');
 const dns = require('node:dns/promises');
 const https = require('node:https');
 const net = require('node:net');
-const { safeStorage, shell } = require('electron');
+const { clipboard, safeStorage, shell } = require('electron');
 const fs = require('node:fs/promises');
 const { existsSync, mkdirSync } = require('node:fs');
 const path = require('node:path');
@@ -658,6 +658,24 @@ ipcMain.handle('app:capabilities', async (event) => {
 ipcMain.handle('app:diagnostics', async (event) => {
   assertTrustedSender(event);
   return hardwareDiagnostics(true);
+});
+
+ipcMain.handle('error-report:context', (event) => {
+  assertTrustedSender(event);
+  return { appVersion: app.getVersion(), platform: process.platform, osVersion: os.release(), architecture: os.arch() };
+});
+
+ipcMain.handle('error-report:copy', (event, report) => {
+  assertTrustedSender(event);
+  if (typeof report !== 'string' || report.length > 4096) throw new Error('O relato técnico está inválido ou excede o limite permitido.');
+  clipboard.writeText(report);
+  return true;
+});
+
+ipcMain.handle('error-report:open-form', async (event) => {
+  assertTrustedSender(event);
+  await shell.openExternal('https://github.com/ocfcorrea/ScribaOWS/issues/new?template=bug_report.yml');
+  return true;
 });
 
 ipcMain.handle('remote-ai:opencode-models', async (event) => {

@@ -222,4 +222,6 @@ h2 { font-size: 19px; }
 .donation-panel img { flex: 0 0 260px; width: 260px; height: 260px; padding: 5px; object-fit: contain; border: 1px solid #D2E3E3; border-radius: 9px; background: white; }
 .completion-error { margin: 16px 0 0; color: #A23B38; font-size: 13px; }
 .completion-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.progress-actions { display: flex; gap: 8px; align-items: center; }
+.error-report-text { display: block; width: 100%; margin-top: 16px; padding: 12px; border: 1px solid #B8D4D5; border-radius: 8px; color: #102020; background: #fff; font: 13px/1.5 Consolas, monospace; resize: vertical; }
 @media (max-width: 620px) { .completion-dialog { padding: 18px; } .donation-panel { flex-direction: column; align-items: flex-start; } .completion-actions { flex-wrap: wrap; } }
