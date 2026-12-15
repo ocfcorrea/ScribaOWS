@@ -13,8 +13,10 @@ from typing import Any
 
 try:
     from worker.errors import safe_worker_error
+    from worker.audio import decode_audio
 except ModuleNotFoundError:  # execução como script isolado no worker empacotado
     from errors import safe_worker_error
+    from audio import decode_audio
 
 ALLOWED_MODELS = {"tiny", "base", "small", "medium", "large-v3", "large-v3-turbo"}
 _DLL_HANDLES: list[Any] = []
@@ -54,7 +56,6 @@ def check_installation(probe_cuda: bool = True) -> dict[str, Any]:
         # Importar os pacotes não basta: exercita a API usada no processamento.
         import io
         import wave
-        from worker.audio import decode_audio
         from faster_whisper.vad import get_speech_timestamps
         with io.BytesIO() as synthetic:
             with wave.open(synthetic, "wb") as wav:
@@ -128,7 +129,6 @@ def transcribe_one(
     subtitle_temporary: list[tuple[Path, Path]] = []
 
     emit("file-start", index=file_index, count=file_count, duration=duration, device=device)
-    from worker.audio import decode_audio
     # faster-whisper 1.2.1 passa metadata_errors a av.open, removido no PyAV 19.
     # A entrada ndarray usa a decodificação compatível sem alterar a biblioteca.
     audio = decode_audio(input_path)

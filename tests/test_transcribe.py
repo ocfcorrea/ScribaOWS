@@ -4,6 +4,10 @@ from __future__ import annotations
 import tempfile
 import unittest
 import wave
+import json
+import os
+import subprocess
+import sys
 import numpy as np
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +31,17 @@ class FakeModel:
 
 
 class SubtitleTest(unittest.TestCase):
+    def test_direct_script_probe_without_pythonpath(self) -> None:
+        environment = dict(os.environ)
+        environment.pop("PYTHONPATH", None)
+        with tempfile.TemporaryDirectory() as directory:
+            probe = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve().parents[1] / "worker" / "transcribe.py"),
+                 "--check", "--device", "cpu", "--download-root", directory],
+                env=environment, capture_output=True, timeout=60, check=True,
+            )
+        self.assertTrue(json.loads(probe.stdout)["transcriptionReady"])
+
     def test_decoder_resamples_stereo_and_flushes_tail(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             media = Path(directory) / "synthetic.wav"
