@@ -25,7 +25,7 @@ jobs:
       - run: node --check src/renderer/renderer.js
       - run: node --test tests/*.test.js
       - run: npm audit --audit-level=high
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python -m pip install --upgrade pip
