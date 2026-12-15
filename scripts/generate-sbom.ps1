@@ -28,7 +28,19 @@ if ($LASTEXITCODE -ne 0) { throw "Não foi possível gerar o SBOM npm: $npmOutpu
 & $resolvedPython -m pip_audit -r (Join-Path $projectRoot "requirements.txt") --format cyclonedx-json --output $pythonSbom
 if ($LASTEXITCODE -ne 0) { throw "Não foi possível gerar o SBOM Python." }
 
-$hashes = Get-ChildItem -LiteralPath $resolvedArtifacts -File -Recurse |
+$package = Get-Content -LiteralPath (Join-Path $projectRoot "package.json") -Raw | ConvertFrom-Json
+$expectedNames = @(
+  "ScribaOWS-Setup-$($package.version)-x64.exe",
+  "ScribaOWS-Setup-$($package.version)-x64.exe.blockmap",
+  "ScribaOWS $($package.version).appx"
+)
+$artifactFiles = Get-ChildItem -LiteralPath $resolvedArtifacts -File |
+  Where-Object { $expectedNames -contains $_.Name }
+if (-not ($artifactFiles | Where-Object { $_.Name -like "ScribaOWS-Setup-*.exe" }) -or
+    -not ($artifactFiles | Where-Object { $_.Name -like "ScribaOWS *.appx" })) {
+  throw "Não foram encontrados o EXE e o AppX da versão $($package.version) em '$ArtifactsPath'."
+}
+$hashes = $artifactFiles |
   Get-FileHash -Algorithm SHA256 |
   Select-Object @{ Name = "arquivo"; Expression = { $_.Path.Substring($resolvedArtifacts.Length).TrimStart('\', '/') } }, Algorithm, Hash
 [IO.File]::WriteAllText($checksums, ($hashes | ConvertTo-Json -Depth 3), [Text.UTF8Encoding]::new($false))
