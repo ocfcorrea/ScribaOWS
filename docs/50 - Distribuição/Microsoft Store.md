@@ -12,7 +12,7 @@ npm ci
 npm run dist:store
 ```
 
-O arquivo local mais recente é `dist/ScribaOWS 0.1.8.appx`; contém Electron, um worker Python para fala, OCR e Word, e whisper.cpp com Vulkan/CPU x64 genérica. O worker usa o modo de arquivo único do PyInstaller, pois o AppX reserva nomes como `_rels`, presentes no modelo interno do `python-docx`. Quem instala não precisa de Node.js nem Python. Os modelos de fala e Gemma continuam fora do pacote e exigem confirmação antes de baixar. CUDA NVIDIA pode ser adicionada em uma variante de avaliação maior; sem isso, Automático tenta Vulkan compatível e recorre à CPU.
+O arquivo local mais recente é `dist/ScribaOWS 0.1.9.appx`; contém Electron, um worker Python para fala, OCR e Word, e whisper.cpp com Vulkan/CPU x64 genérica. O worker usa o modo de arquivo único do PyInstaller, pois o AppX reserva nomes como `_rels`, presentes no modelo interno do `python-docx`. Quem instala não precisa de Node.js nem Python. Os modelos de fala e Gemma continuam fora do pacote e exigem confirmação antes de baixar. CUDA NVIDIA pode ser adicionada em uma variante de avaliação maior; sem isso, Automático tenta Vulkan compatível e recorre à CPU. Se a inferência CUDA falhar no meio de uma gravação, o modo Automático tenta processá-la novamente pela CPU.
 
 ## Identidade do pacote
 

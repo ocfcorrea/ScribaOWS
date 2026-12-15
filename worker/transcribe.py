@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import re
@@ -261,19 +262,37 @@ def run() -> int:
         return 1
 
     completed_paths: set[Path] = set()
-    try:
-        for index, input_path in enumerate(inputs, start=1):
-            if input_path in completed_paths:
-                continue
+    for index, input_path in enumerate(inputs, start=1):
+        if input_path in completed_paths:
+            continue
+        try:
             transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device, args.export_subtitles)
             completed_paths.add(input_path)
-        emit("complete", count=len(completed_paths), device=selected_device)
-        return 0
-    except Exception as error:
-        print(f"Transcrição interrompida: {type(error).__name__}", file=sys.stderr)
-        code, message = safe_worker_error(error, "speech")
-        emit("error", code=code, message=message)
-        return 1
+        except Exception as error:
+            if args.device == "auto" and selected_device == "cuda":
+                # A GPU may initialize successfully and still fail during inference
+                # (for example, if available VRAM is exhausted). Retry this file on CPU.
+                print(f"Falha durante inferência CUDA ({type(error).__name__}); tentando CPU.", file=sys.stderr)
+                emit("status", message="A GPU não conseguiu concluir a gravação. Tentando novamente pela CPU; o processo pode demorar mais.", device="cpu")
+                del model
+                gc.collect()
+                try:
+                    import ctranslate2
+                    supported_types = ctranslate2.get_supported_compute_types("cpu")
+                    cpu_compute_type = "int8" if "int8" in supported_types else "float32"
+                    model = WhisperModel(args.model, device="cpu", compute_type=cpu_compute_type, download_root=download_root, revision=args.revision)
+                    selected_device = "cpu"
+                    transcribe_one(model, input_path, output_dir, None if args.language == "auto" else args.language, index, len(inputs), selected_device, args.export_subtitles)
+                    completed_paths.add(input_path)
+                    continue
+                except Exception as cpu_error:
+                    error = cpu_error
+            print(f"Transcrição interrompida: {type(error).__name__}", file=sys.stderr)
+            code, message = safe_worker_error(error, "speech")
+            emit("error", code=code, message=message)
+            return 1
+    emit("complete", count=len(completed_paths), device=selected_device)
+    return 0
 
 
 if __name__ == "__main__":
