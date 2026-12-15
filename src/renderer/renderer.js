@@ -253,8 +253,11 @@ function updateLlmBackendPanels() {
   subtitles.disabled = !needsSpeech;
   subtitles.closest('.check-field').classList.toggle('setting-disabled', !needsSpeech);
   const review = document.querySelector('#review-transcript');
-  review.disabled = !needsSpeech;
-  review.closest('.check-field').classList.toggle('setting-disabled', !needsSpeech);
+  const reviewField = document.querySelector('#review-transcript-field');
+  const needsWord = selectedMode() === 'complete';
+  reviewField.hidden = !needsWord;
+  review.disabled = !needsWord;
+  reviewField.classList.toggle('setting-disabled', !needsWord);
   document.querySelector('#visual-analysis-field').hidden = selectedMode() !== 'complete';
   document.querySelector('#visual-analysis-note').textContent = remote
     ? 'Se marcar, o texto dos slides também será enviado à empresa escolhida após sua confirmação. As imagens ficam no computador.'
@@ -846,7 +849,7 @@ startButton.addEventListener('click', async () => {
       joinTimeline: document.querySelector('#join-timeline').checked,
       includeVisualText: document.querySelector('#include-visual-text').checked,
       exportSubtitles: document.querySelector('#export-subtitles').checked,
-      reviewTranscript: document.querySelector('#review-transcript').checked,
+      reviewTranscript: selectedMode() === 'complete' && document.querySelector('#review-transcript').checked,
     });
     completedSuccessfully = result?.completed === true;
     if (result?.canceled) {

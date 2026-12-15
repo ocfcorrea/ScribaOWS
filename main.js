@@ -1191,9 +1191,10 @@ ipcMain.handle('transcription:start', async (event, options) => {
     const args = ['--output-dir', outputPath, '--model', model, '--device', device, '--language', language, '--download-root', modelDirectory];
     if (options.exportSubtitles === true) args.push('--export-subtitles');
     for (const inputPath of inputPaths) args.push('--input', inputPath);
-    let transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript' || options.reviewTranscript === true);
+    const reviewBeforeWord = options.mode === 'complete' && options.reviewTranscript === true;
+    let transcriptPaths = await runWorker(args, gpuName, options.mode !== 'transcript' || reviewBeforeWord);
     throwIfCanceled(job);
-    if (options.reviewTranscript === true) {
+    if (reviewBeforeWord) {
       const reviewed = [];
       for (const [index, transcriptPath] of transcriptPaths.entries()) {
         reviewed.push(await reviewTranscript(transcriptPath, index + 1, transcriptPaths.length, job));
@@ -1201,9 +1202,6 @@ ipcMain.handle('transcription:start', async (event, options) => {
         sendProgress({ type: 'review-progress', completed: index + 1, total: transcriptPaths.length });
       }
       transcriptPaths = reviewed;
-    }
-    if (options.mode === 'transcript' && options.reviewTranscript === true) {
-      sendProgress({ type: 'complete', count: transcriptPaths.length, message: 'Revisão concluída. O TXT original foi preservado; correções feitas foram salvas separadamente.' });
     }
     let captureManifest = null;
     let visualContext = Array.from({ length: inputPaths.length }, () => []);
