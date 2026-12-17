@@ -51,6 +51,8 @@ A presença de uma GPU não garante aceleração. O aplicativo informa o disposi
 
 ## Privacidade e escolha de IA
 
+Consulte a [Política de Privacidade](PRIVACY.md) para ver quais dados são processados localmente e o que é transmitido quando você autoriza uma API remota.
+
 ### Processamento local
 
 O ScribaOWS lê os arquivos diretamente do disco e grava os resultados na pasta escolhida. Modelos são baixados apenas após confirmação e permanecem nos dados locais do aplicativo. Não é necessário instalar Ollama: o Gemma local é gerenciado pelo próprio ScribaOWS.
