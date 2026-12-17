@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="assets/robo-completo.png" alt="Mascote do ScribaOWS: um robô escriba" width="180">
-  <h1>ScribaOWS</h1>
-  <p><strong>De gravações a materiais de estudo, com fala, contexto visual e timestamps.</strong></p>
+  <img src="assets/github-banner.jpg" alt="ScribaOWS transforma gravacoes locais em transcricoes, capturas, resumos e documentos DOCX" width="100%">
   <p>
     <a href="https://github.com/ocfcorrea/ScribaOWS/actions/workflows/ci.yml"><img src="https://github.com/ocfcorrea/ScribaOWS/actions/workflows/ci.yml/badge.svg?branch=main" alt="Validação contínua"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-087f8c.svg" alt="Licença MIT"></a>
